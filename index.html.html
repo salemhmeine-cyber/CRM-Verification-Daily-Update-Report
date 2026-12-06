@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CRM Verification Daily Update Report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f7f5f2; --panel:#ffffff; --ink:#1f2328; --muted:#646b73; --line:#e3ddd5;
+  --gold:#B75C30; --gold-ink:#ffffff; --tbl-head:#b98a4e; --row-a:#efe0d6; --row-b:#f6ece7; --row-ink:#2a2724;
+  --teal:#2aa3b5; --teal-ink:#ffffff; --act:#4aabc5; --sub:#e2cdb8; --bad:#b3261e; --ok:#1f7a4d; --focus:#2aa3b5;
+  --font:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --font-c:"Barlow Semi Condensed","Arial Narrow",var(--font);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#16181b; --panel:#1f2226; --ink:#e9e6e1; --muted:#9aa1a8; --line:#33373c;
+    --gold:#B75C30; --tbl-head:#9c7240; --row-a:#3a2f28; --row-b:#2e2622; --row-ink:#f1e7df; --sub:#4a3b2f;
+    --teal:#1f8796; --bad:#ff8a80; --ok:#6fd3a0;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16181b; --panel:#1f2226; --ink:#e9e6e1; --muted:#9aa1a8; --line:#33373c;
+  --gold:#B75C30; --tbl-head:#9c7240; --row-a:#3a2f28; --row-b:#2e2622; --row-ink:#f1e7df; --sub:#4a3b2f;
+  --teal:#1f8796; --bad:#ff8a80; --ok:#6fd3a0;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45}
+.wrap{max-width:1500px;margin:0 auto;padding:24px 20px 60px}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px;border-bottom:3px solid var(--gold);padding-bottom:12px}
+h1{font-family:var(--font-c);font-weight:700;font-size:28px;margin:0;letter-spacing:.2px}
+#appTitle{outline:none;border-bottom:1px dashed transparent;cursor:text}
+#appTitle:hover,#appTitle:focus{border-bottom-color:var(--muted)}
+h1 small{display:block;font-family:var(--font);font-weight:400;font-size:14px;color:var(--muted);margin-top:2px}
+h2{font-family:var(--font-c);font-size:20px;margin:28px 0 10px}
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--gold)}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:var(--teal-ink);font-weight:600}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.loaders{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.drop{background:var(--panel);border:2px dashed var(--line);border-radius:8px;padding:16px 18px;display:flex;gap:14px;align-items:center;cursor:pointer;transition:border-color .15s}
+.drop.over,.drop:hover{border-color:var(--gold)}
+.drop .ico{width:42px;height:42px;border-radius:8px;background:var(--gold);color:#fff;display:grid;place-items:center;font-weight:700;font-family:var(--font-c);flex:none}
+.drop b{display:block}
+.drop span{color:var(--muted);font-size:13.5px}
+.drop.loaded{border-style:solid;border-color:var(--teal)}
+.drop.loaded .ico{background:var(--teal)}
+input[type=file]{display:none}
+
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:14px}
+.controls label{display:flex;flex-direction:column;font-size:12.5px;color:var(--muted);gap:3px}
+.controls select,.controls input[type=text],.controls input[type=date]{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:6px 8px;min-width:150px;font-size:14px;color:var(--ink)}
+.controls .chk{flex-direction:row;align-items:center;gap:6px;font-size:14px;color:var(--ink);padding-bottom:6px}
+.controls .sp{flex:1}
+details.cols{margin-top:10px;font-size:14px;color:var(--muted)}
+details.cols summary{cursor:pointer}
+details.cols .controls{margin-top:8px}
+
+.kpis{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 16px}
+.kpi{flex:1 1 150px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:12px 16px;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:box-shadow .15s,transform .15s;text-align:center}
+.kpi:hover{box-shadow:0 3px 12px rgba(0,0,0,.09);transform:translateY(-1px)}
+.kpi .v{font-family:var(--font-c);font-size:30px;font-weight:700;line-height:1.08}
+.kpi .l{font-size:12px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+.kpi.bad{border-left-color:var(--bad)}
+.kpi.bad .v{color:var(--bad)}
+.kpi.k-verif{border-left-color:var(--gold)}
+.kpi.k-people{border-left-color:var(--teal)}
+.kpi.k-compl{border-left-color:var(--ok)}
+.kpi.k-compl .v{color:var(--ok)}
+.kpi.k-ncrate{border-left-color:var(--bad)}
+.kpi.k-ncrate .v{color:var(--bad)}
+.kpi.k-rate{border-left-color:var(--ok)}
+.kpi.k-rate .v{color:var(--ok)}
+
+.titlebar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.titlebar input{font-family:var(--font-c);font-size:19px;font-weight:600;border:0;border-bottom:1px dashed var(--line);background:transparent;padding:2px 0;min-width:min(520px,100%)}
+.tbl-wrap{overflow-x:auto;margin-top:8px;border-radius:2px}
+table.vt{border-collapse:collapse;width:100%;min-width:980px;font-size:15px;color:var(--row-ink)}
+table.vt th{background:var(--tbl-head);color:var(--gold-ink);font-family:var(--font);font-weight:600;padding:12px 10px;text-align:center;border-right:1px solid rgba(255,255,255,.35);white-space:nowrap;cursor:pointer;user-select:none}
+table.vt th:last-child{border-right:0}
+table.vt th .arr{font-size:10px;opacity:.8;margin-left:4px}
+table.vt td{padding:10px 9px;border-right:1px solid rgba(255,255,255,.7);border-bottom:1px solid rgba(255,255,255,.7)}
+table.vt tbody tr:nth-child(odd) td{background:var(--row-a)}
+table.vt tbody tr:nth-child(even) td{background:var(--row-b)}
+table.vt td.n{text-align:center;font-variant-numeric:tabular-nums}
+table.vt td.t{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.vt.wrap td.t{white-space:normal;overflow:visible}
+table.vt td.dt{white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums}
+table.vt td.idx{text-align:left;width:38px}
+table.vt td.nc-hit{color:var(--bad);font-weight:700}
+table.vt tr.grp td{background:var(--sub)!important;font-weight:700;font-family:var(--font-c);font-size:15.5px}
+table.vt tr.subt td{background:var(--sub)!important;font-weight:600}
+table.vt tfoot td{background:var(--teal);color:var(--teal-ink);font-weight:700;padding:13px 10px;border-right:1px solid rgba(255,255,255,.35)}
+.dept{display:inline-block}
+table.vt.act th{background:var(--act)}
+table.vt.act td{vertical-align:top}
+table.vt.act td.t{max-width:none;white-space:normal;min-width:120px}
+.pill{display:inline-block;padding:1px 10px;border-radius:10px;font-size:13px;font-weight:600}
+.pill.open{background:#f6d7d3;color:#8c1d15}
+.pill.closed{background:#d4ecdf;color:#1d5e3b}
+.pill.none{background:#e7e2d8;color:#6b6255}
+.actbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:30px 0 8px}
+.actbar h2{margin:0}
+.actbar select{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:6px 8px;color:var(--ink)}
+.more{display:inline-block;margin-left:5px;font-size:11.5px;font-weight:700;padding:0 5px;border-radius:9px;background:rgba(0,0,0,.12);vertical-align:1px}
+.nomatch{font-style:italic;opacity:.7}
+.empty{padding:40px 20px;text-align:center;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:16px}
+
+.unm{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:8px;padding:12px 14px;margin-top:14px}
+.unm h3{margin:0 0 6px;font-size:15px}
+.unm p{margin:0 0 8px;color:var(--muted);font-size:13.5px}
+.unm .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}
+.unm .r span{min-width:200px;font-weight:500}
+.unm select,.unm input{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:4px 6px;font-size:13.5px}
+.note{font-size:13px;color:var(--muted);margin-top:6px}
+.topnote{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:8px;padding:10px 14px;margin:14px 0 0;font-size:13.5px;color:var(--ink)}
+.verbadge{display:inline-block;font-family:var(--font);font-size:12px;font-weight:700;color:#fff;background:var(--gold);border-radius:20px;padding:2px 10px;vertical-align:middle;margin-left:4px;cursor:default}
+.changelog{margin:10px 0 0;font-size:13px}
+.changelog summary{cursor:pointer;color:var(--muted);font-weight:600;list-style:none}
+.changelog summary::-webkit-details-marker{display:none}
+.changelog summary::before{content:"▸ ";display:inline-block;transition:transform .15s}
+.changelog[open] summary::before{transform:rotate(90deg)}
+.changelog .cl-body{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-top:8px}
+.changelog h4{font-family:var(--font-c);font-size:13.5px;margin:10px 0 4px;color:var(--gold-dark)}
+.changelog h4:first-child{margin-top:0}
+.changelog ul{margin:0 0 4px;padding-left:18px}
+.changelog li{margin:3px 0;color:var(--ink)}
+.devcredit{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--muted);opacity:.75;z-index:5;pointer-events:none}
+.imgov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:50;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.imgbox{background:var(--panel);border-radius:10px;max-width:min(1400px,100%);max-height:100%;overflow:auto;padding:14px}
+.imghd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-bottom:10px}
+.imghd span{color:var(--muted);font-size:13.5px;flex:1}
+.imgbox img{display:block;max-width:100%;height:auto;border:1px solid var(--line)}
+.toast{position:fixed;z-index:60;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:6px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.loaders,.controls,details.cols,.no-print,.unm,.devcredit{display:none!important}body{background:#fff}.wrap{padding:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1><span id="appTitle" contenteditable="true" spellcheck="false" title="Click to rename">CRM Verification Daily Update Report</span> <span class="verbadge" title="See what's changed below">v2.1</span><small>Load the Forwood verification-list export. Each verifier is identified by their Forwood account (forwoodUuid and email), then linked to a department.</small></h1>
+    <div class="no-print" style="display:flex;gap:8px">
+      <button class="btn" id="themeBtn" title="Switch light / dark">Theme</button>
+    </div>
+  </header>
+
+  <div class="topnote"><b>Note:</b> This report counts verification checks only – task-based verifications are excluded. Where a verification lists more than one verifier, the check is credited to the primary (first-listed) verifier only; co-verifiers are not counted separately.</div>
+
+  <details class="changelog" id="changelog">
+    <summary>What's changed (v2.1)</summary>
+    <div class="cl-body">
+      <h4>v2.1</h4>
+      <ul>
+        <li>Renamed the report to “CRM Verification Daily Update Report” and refreshed the colour theme.</li>
+        <li>The “Task” column is now labelled “Work Area” (in the table and in the column-mapping panel).</li>
+        <li>The built-in team-by-department list and Forwood user directory were refreshed from the latest Forwood exports, adding three departments that weren't tracked before: Confined Space group-Tas, Process Electrical, and SITE ELECTRICAL-LAMAS.</li>
+      </ul>
+      <h4>Accuracy fixes</h4>
+      <ul>
+        <li>The Non-Compliance table now adds up every non-compliant item on a verification (it used to only read the first line, undercounting the total).</li>
+        <li>Every non-compliance recorded in the CRM details table now appears in the Non-Compliance table below, even with no matching entry in the action-plan list – flagged “No action plan” so it isn't missed.</li>
+        <li>Action-plan rows are now matched to the correct time period, using the action's own Start Date – an action raised outside that window is left out, even if its verification is in range.</li>
+      </ul>
+      <h4>Easier to use</h4>
+      <ul>
+        <li>Verifiers not automatically matched to a department can now be assigned one manually, right in the “left out” panel – the choice is remembered next time that name appears.</li>
+        <li>Summary cards redesigned: Verifications, Verifiers, Compliance, Compliance Rate, Non-Compliance, Non-Compliance Rate – colour-coded and centred.</li>
+        <li>“Copy as image” is sized to fill a 16:9 PowerPoint slide without needing to stretch it, and includes the summary cards for the main table.</li>
+        <li>Copied tables are cleaner – the main table's title/date is left out, and the Non-Compliance table's copy title is simply “Non-Compliance”.</li>
+      </ul>
+      <h4>v1.0</h4>
+      <ul><li>Original verification report builder – load exports, link verifiers to departments, non-compliance actions, filters, copy/export tools.</li></ul>
+    </div>
+  </details>
+
+  <section class="loaders">
+    <label class="drop" id="dropReport" tabindex="0">
+      <div class="ico">XLS</div>
+      <div><b>Verification report</b><span id="repStatus">Drop or choose the ccsi_verification-list-report (.xls, .xlsx, .csv)</span></div>
+      <input type="file" id="fileReport" accept=".xls,.xlsx,.csv">
+    </label>
+    <label class="drop loaded" id="dropTeam" tabindex="0">
+      <div class="ico">DEP</div>
+      <div><b>Team members by department</b><span id="teamStatus"></span></div>
+      <input type="file" id="fileTeam" accept=".xls,.xlsx,.csv">
+    </label>
+    <label class="drop loaded" id="dropUsers" tabindex="0">
+      <div class="ico">ID</div>
+      <div><b>Forwood users (forwoodUuid + email)</b><span id="usersStatus"></span></div>
+      <input type="file" id="fileUsers" accept=".xls,.xlsx,.csv">
+    </label>
+    <label class="drop" id="dropActions" tabindex="0">
+      <div class="ico">ACT</div>
+      <div><b>Action plan list</b><span id="actStatus">Drop or choose the action-plan-list export (.xls, .xlsx, .csv)</span></div>
+      <input type="file" id="fileActions" accept=".xls,.xlsx,.csv">
+    </label>
+  </section>
+
+  <div class="controls" id="controls">
+    <label>Department<select id="fDept"><option value="">All departments</option></select></label>
+    <label>Critical risk<select id="fRisk"><option value="">All critical risks</option></select></label>
+    <label>Location<select id="fLoc"><option value="">All locations</option></select></label>
+    <label>From<input type="date" id="fFrom"></label>
+    <label>To<input type="date" id="fTo"></label>
+    <label>Search<input type="text" id="fText" placeholder="Verifier, task, location…"></label>
+    <label>Multiple verifiers<select id="vMode">
+      <option value="lead">Credit first listed team member</option>
+      <option value="each">Credit every verifier listed</option>
+    </select></label>
+    <label class="chk"><input type="checkbox" id="gDept"> Group by department</label>
+    <label class="chk"><input type="checkbox" id="wrapTxt"> Wrap long text</label>
+  </div>
+  <details class="cols">
+    <summary>Column mapping (change if the export layout changes)</summary>
+    <div class="controls" id="mapControls"></div>
+  </details>
+
+  <div id="unmatched"></div>
+
+  <div id="out"><div class="empty">Load the verification report to build the table. The department list is already loaded and can be replaced at any time.</div></div>
+</div>
+<div class="devcredit no-print">Developed by Salem</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Default department list (replaceable by upload) ---------- */
+const DEFAULT_TEAM = [["Ossou Stephane CNA","Tasiast Contractors","Caleb Trease","Tasiast"],["Penda Mbodj","Tasiast Contractors","Caleb Trease","Tasiast"],["HSE ORICA","Tasiast Contractors","Caleb Trease","Tasiast"],["Leghniya moulay","Tasiast Contractors","Caleb Trease","Tasiast"],["QHSE CNA","Tasiast Contractors","Caleb Trease","Tasiast"],["Fatima Saleck CNA","Tasiast Contractors","Caleb Trease","Tasiast"],["HSE Optorg","Tasiast Contractors","Caleb Trease","Tasiast"],["Wartsila O&M","Tasiast Contractors","Caleb Trease","Tasiast"],["HSE Mepsi","Tasiast Contractors","Caleb Trease","Tasiast"],["Khaled Chalbi CNA","Tasiast Contractors","Caleb Trease","Tasiast"],["HSE BISTP","Tasiast Contractors","Caleb Trease","Tasiast"],["Malick Fall","Tasiast Contractors","Caleb Trease","Tasiast"],["Daouda Diallo CNA","Tasiast Contractors","Caleb Trease","Tasiast"],["Maurice Sarr CNA","Tasiast Contractors","Caleb Trease","Tasiast"],["Chiekh Hamady Optorg","Tasiast Contractors","Caleb Trease","Tasiast"],["Abdulsalam Alrawafi CNA","Tasiast Contractors","Caleb Trease","Tasiast"],["Abdelkader Saidy","Tasiast Contractors","Caleb Trease","Tasiast"],["Mohamed BASHAR Optorg","Tasiast Contractors","Caleb Trease","Tasiast"],["Michal SMT","Tasiast Contractors","Caleb Trease","Tasiast"],["HSE Eximo","Tasiast Contractors","Caleb Trease","Tasiast"],["Sidi Mohamed Habib","Tasiast Contractors","Caleb Trease","Tasiast"],["Mor Fall","Tasiast Contractors","Caleb Trease","Tasiast"],["Ycoub El-Moctar","Tasiast Contractors","Caleb Trease","Tasiast"],["Sospeter Lugembe Eximo","Tasiast Contractors","Caleb Trease","Tasiast"],["EMHAN HSE","Tasiast Contractors","Caleb Trease","Tasiast"],["HSE World Service Mauritania","Tasiast Contractors","Caleb Trease","Tasiast"],["HSE Azima","Tasiast Contractors","Caleb Trease","Tasiast"],["Donald Kofi Eximo","Tasiast Contractors","Caleb Trease","Tasiast"],["Phillip Chugg","Tasiast Contractors","Caleb Trease","Tasiast"],["Karim Abdelsalem Optorg","Tasiast Contractors","Caleb Trease","Tasiast"],["Wartsila Management","Tasiast Contractors","Caleb Trease","Tasiast"],["Mohamedou Hamaden Optorg","Tasiast Contractors","Caleb Trease","Tasiast"],["Sidibrahim HSE LAMAS","Tasiast Contractors","Caleb Trease","Tasiast"],["HSE Sea Engineering","Tasiast Contractors","Caleb Trease","Tasiast"],["Ronald Mwamba MTS","Tasiast Contractors","Caleb Trease","Tasiast"],["Jaco Dutoit SMT","Tasiast Contractors","Caleb Trease","Tasiast"],["Mariem Bezeid LAMAS","Tasiast Contractors","Caleb Trease","Tasiast"],["HSE ECTP","Tasiast Contractors","Caleb Trease","Tasiast"],["Idoumou Saadna","Tasiast Contractors","Caleb Trease","Tasiast"],["Moctar Salem Lab","Camp","Moctar Salem Lab","Mauritania"],["Ahmed Chreiv","Camp","Moctar Salem Lab","Mauritania"],["amadou gueye","Camp","Moctar Salem Lab","Mauritania"],["Khalifa Sy","Camp","Moctar Salem Lab","Mauritania"],["Mohamed Lemine","Camp","Moctar Salem Lab","Mauritania"],["djibril salif cisse","Camp","Moctar Salem Lab","Mauritania"],["Olga Stepanova","Camp","Moctar Salem Lab","Mauritania"],["Abdelmoumen Ahmed","Confined Space group-Tas","MohamedSalem Soueilem","Tasiast"],["jenge Engelbrecht","Confined Space group-Tas","MohamedSalem Soueilem","Tasiast"],["Ousseynou M'Bodj","Confined Space group-Tas","MohamedSalem Soueilem","Tasiast"],["Abdellahi Abdellahi","Confined Space group-Tas","MohamedSalem Soueilem","Tasiast"],["Boushab Boushab","Confined Space group-Tas","MohamedSalem Soueilem","Tasiast"],["MohamedSalem Soueilem","Confined Space group-Tas","MohamedSalem Soueilem","Tasiast"],["Eyahi Elmoueyed","Confined Space group-Tas","MohamedSalem Soueilem","Tasiast"],["Johannes Anderson","Confined Space group-Tas","MohamedSalem Soueilem","Tasiast"],["Alfred Effisah","Confined Space group-Tas","MohamedSalem Soueilem","Tasiast"],["Sidi Abdoullah Ethman","Environment","Mohamedou Sidi Mohamed","Mauritania"],["ely bougleida","Environment","Mohamedou Sidi Mohamed","Mauritania"],["MedElMoustapha AhmedVall","Environment","Mohamedou Sidi Mohamed","Mauritania"],["YayaHammady Ba","Environment","Mohamedou Sidi Mohamed","Mauritania"],["Fodie Diawara","Environment","Mohamedou Sidi Mohamed","Mauritania"],["Sidi Jid","Environment","Mohamedou Sidi Mohamed","Mauritania"],["Mohamedou Sidi Mohamed","Environment","Mohamedou Sidi Mohamed","Mauritania"],["ahmedmahmoud sidi","Environment","Mohamedou Sidi Mohamed","Mauritania"],["SyOumar Souleymane","Environment","Mohamedou Sidi Mohamed","Mauritania"],["Abdoul Alassane Sy","Environment","Mohamedou Sidi Mohamed","Mauritania"],["Joshua Salo","GM","Jaylem Manhas","Tasiast"],["Joseph Kemp","GM","Jaylem Manhas","Tasiast"],["Jaylem Manhas","GM","Jaylem Manhas","Tasiast"],["Bouh Sleiman","Health and Safety","Caleb Trease","Mauritania"],["Mariam Gaye","Health and Safety","Caleb Trease","Mauritania"],["Hennoune Abdelmjid","Health and Safety","Caleb Trease","Mauritania"],["Hamza Mohamed Lemine","Health and Safety","Caleb Trease","Mauritania"],["Nemine Nemine","Health and Safety","Caleb Trease","Mauritania"],["Khalihine Aly Ahmed","Health and Safety","Caleb Trease","Mauritania"],["Abdelmoumen Ahmed","Health and Safety","Caleb Trease","Mauritania"],["jenge Engelbrecht","Health and Safety","Caleb Trease","Mauritania"],["Lekhlive Dahmed","Health and Safety","Caleb Trease","Mauritania"],["Abdellahi Abdellahi","Health and Safety","Caleb Trease","Mauritania"],["Ahmed Mbokhoukha","Health and Safety","Caleb Trease","Mauritania"],["Mariem Rajel","Health and Safety","Caleb Trease","Mauritania"],["Sidi Mohamed Habib","Health and Safety","Caleb Trease","Mauritania"],["SidiMohamedMohamedVall lMohamedVall","Health and Safety","Caleb Trease","Mauritania"],["MoulayeElHacen MoulayeDriss","Health and Safety","Caleb Trease","Mauritania"],["Boushab Boushab","Health and Safety","Caleb Trease","Mauritania"],["MohamedSalem Soueilem","Health and Safety","Caleb Trease","Mauritania"],["Lekhel Barcka","Health and Safety","Caleb Trease","Mauritania"],["Eyahi Elmoueyed","Health and Safety","Caleb Trease","Mauritania"],["MedElHaiba AbdelAziz","Health and Safety","Caleb Trease","Mauritania"],["Eboubecrine ElHadramy","Health and Safety","Caleb Trease","Mauritania"],["Caleb Trease","Health and Safety","Caleb Trease","Mauritania"],["mohamed abdallahi hacen","HR","Abdellahi Minaya","Tasiast"],["Abdellahi Minaya","HR","Abdellahi Minaya","Tasiast"],["oumar ahmedsalem","HR","Abdellahi Minaya","Tasiast"],["elhacen alaly","HR","Abdellahi Minaya","Tasiast"],["Seyni Ducros","HR","Abdellahi Minaya","Tasiast"],["yahya Ebnou","HR","Abdellahi Minaya","Tasiast"],["Lefghir MohamedSalem","HR","Abdellahi Minaya","Tasiast"],["Thierno Thiam","HR","Abdellahi Minaya","Tasiast"],["chbihna benane","HR","Abdellahi Minaya","Tasiast"],["Yacoub Salem","IT","Saleck Ahmedou","Mauritania"],["Saleck Ahmedou","IT","Saleck Ahmedou","Mauritania"],["Mohamed Ahid Mohamed","IT","Saleck Ahmedou","Mauritania"],["Bounena CheikhMohamedFadel","IT","Saleck Ahmedou","Mauritania"],["Amadou Dia","IT","Saleck Ahmedou","Mauritania"],["Joshua Salo","Lifting Operations CRM Group","Ahmed Salem Deyine","Tasiast"],["Nemine Nemine","Lifting Operations CRM Group","Ahmed Salem Deyine","Tasiast"],["youssoupha abdoulayegueye","Lifting Operations CRM Group","Ahmed Salem Deyine","Tasiast"],["Ahmed Salem Deyine","Lifting Operations CRM Group","Ahmed Salem Deyine","Tasiast"],["ElyMohamedSalem ElyHadad","Lifting Operations CRM Group","Ahmed Salem Deyine","Tasiast"],["Caleb Trease","Lifting Operations CRM Group","Ahmed Salem Deyine","Tasiast"],["Jaylem Manhas","Lifting Operations CRM Group","Ahmed Salem Deyine","Tasiast"],["Cheikh Bouh","Lifting Operations CRM Group","Ahmed Salem Deyine","Tasiast"],["Abdelaziz Med Vall","Mining","Rusty ODell","Tasiast"],["Elbekaye Sedigh","Mining","Rusty ODell","Tasiast"],["elghoutoub mohamedkoum","Mining","Rusty ODell","Tasiast"],["Elhassan Cheiguer","Mining","Rusty ODell","Tasiast"],["Rusty ODell","Mining","Rusty ODell","Tasiast"],["abou elhajngaide","Mining","Rusty ODell","Tasiast"],["Hamidou Diack","Mining","Rusty ODell","Tasiast"],["mohamed Elkhaire","Mining","Rusty ODell","Tasiast"],["SidiMohamed MHeimidi","Mining","Rusty ODell","Tasiast"],["mohamed deda","Mining","Rusty ODell","Tasiast"],["Haiba Malainine","Mining","Rusty ODell","Tasiast"],["Djiby Amadou Sow","Mining","Rusty ODell","Tasiast"],["Mohamed Ahmed Bazeid","Mining","Rusty ODell","Tasiast"],["Selmena Alioune","Mining","Rusty ODell","Tasiast"],["Ahmed Hmeida","Mining","Rusty ODell","Tasiast"],["Hamdi Ahmed","Mining","Rusty ODell","Tasiast"],["Cheikh Dbeyhi","Mining","Rusty ODell","Tasiast"],["Baba Herim","Mining","Rusty ODell","Tasiast"],["mhamed chein","Mining","Rusty ODell","Tasiast"],["Kenneth Akahoho","Mining","Rusty ODell","Tasiast"],["Yero Dia","Mining","Rusty ODell","Tasiast"],["abdarrahmane mohamedlemine","Mining","Rusty ODell","Tasiast"],["Abderrahmane Edahi","Mining","Rusty ODell","Tasiast"],["Mohamed Yeslem","Mining","Rusty ODell","Tasiast"],["Aboubacar Dioum","Mining","Rusty ODell","Tasiast"],["Mohamed AbdelKader","Mining","Rusty ODell","Tasiast"],["Sidi Mohamed Abeid","Mining","Rusty ODell","Tasiast"],["Mohamed yeslem Bih Izid","Mining","Rusty ODell","Tasiast"],["Hacen Diallo","Mining","Rusty ODell","Tasiast"],["sidi ould brahim","Mining","Rusty ODell","Tasiast"],["Abdelaziz Talla","Mining","Rusty ODell","Tasiast"],["Dahi Abdellahi","Mining","Rusty ODell","Tasiast"],["Lucas Reis","Mining","Rusty ODell","Tasiast"],["Ahlam Chah","Mining","Rusty ODell","Tasiast"],["elbane moctar","Mining","Rusty ODell","Tasiast"],["brahimghaly elbechir","Mining","Rusty ODell","Tasiast"],["Moulaye Ahmed Hamoudy","Mining","Rusty ODell","Tasiast"],["Gallo Diallo","Mining","Rusty ODell","Tasiast"],["moulaye Ely","Mining","Rusty ODell","Tasiast"],["toumbo mohamedelbechir","Mining","Rusty ODell","Tasiast"],["Chighaly Mohamed","Mining","Rusty ODell","Tasiast"],["brahimghaly henane","Mining","Rusty ODell","Tasiast"],["Ahmedvall Khlil","Mining","Rusty ODell","Tasiast"],["Selame Talhate","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Amadou Djigo","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Tidiane Diarra","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Mohamed Fall","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Mohamed Mahmoud Sneiba","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Amadou Ba","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Oumar Sy","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Moussa Djigo","Mobile Maintenance","Vladimir Shepel","Tasiast"],["AbdelKader Kane","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Hamoud Maouloud","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Mohamed Aly Abdelkader","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Mangane Abou Mangane","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Ndiaye Amadou","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Mohamed Habiboullah Imijine","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Hamda Moussa","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Soriba Camara","Mobile Maintenance","Vladimir Shepel","Tasiast"],["sidena meima","Mobile Maintenance","Vladimir Shepel","Tasiast"],["ElySalem Haibe","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Alioune Ba","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Mansour Siley","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Ahmed Bousbai","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Mohamed Sad Varah","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Tajidine Ghadarou","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Vladimir Shepel","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Dioulde Sarr","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Mohamed Yahya Elbar","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Eliyil Mohamed Abdellahi","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Issa Fall","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Taher Amerina","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Alioun Meimoun","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Cheikh Dendou","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Abdellahi Sid Brahim","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Abdel Azize Diop","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Saidou Dieng","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Aboubeckry Sy","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Alioune Moussa Eid","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Mamadou Sadio Niang","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Sidi Mohamed Sidi Mohamed","Mobile Maintenance","Vladimir Shepel","Tasiast"],["William Macdonald","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Saidou NDongo","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Baham Mohamed Laghdaf","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Sidi Mohamed Hemah","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Brahim Dieng","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Cherif Ahmed Ichemkhou","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Sidi Moulay Zeine","Mobile Maintenance","Vladimir Shepel","Tasiast"],["ElGhassem Kneita","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Brahim Vall","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Alioun Misselweck","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Mohamed Matta","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Oumar Thiam","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Elhadj Sy","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Djibi Sow","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Joe Rotter","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Yero Thiam","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Jack Hendrickson","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Samba Gaye","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Alpha Birane Ball","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Sada Ousmane Diallo","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Pape Boubou Thiam","Mobile Maintenance","Vladimir Shepel","Tasiast"],["Vadel Mohameden","Power Generation","Nathaniel Inglis","Mauritania"],["Mohamed Elkhou","Power Generation","Nathaniel Inglis","Mauritania"],["Alioun Mohamedy","Power Generation","Nathaniel Inglis","Mauritania"],["ElHacen Bouhoubeiny","Power Generation","Nathaniel Inglis","Mauritania"],["mouamar elmokhtar","Power Generation","Nathaniel Inglis","Mauritania"],["FATY Hamady","Power Generation","Nathaniel Inglis","Mauritania"],["Yacoub Varajou","Power Generation","Nathaniel Inglis","Mauritania"],["El Bou Oubeid","Power Generation","Nathaniel Inglis","Mauritania"],["Jeddou AhmedLevram","Power Generation","Nathaniel Inglis","Mauritania"],["Mohamed Abdellahi Lasvar","Power Generation","Nathaniel Inglis","Mauritania"],["AhmedMahmoud ElemineVall","Power Generation","Nathaniel Inglis","Mauritania"],["Nathaniel Inglis","Power Generation","Nathaniel Inglis","Mauritania"],["Zeinabou Breihmatt","Power Generation","Nathaniel Inglis","Mauritania"],["MohamedSaleck Heyine","Power Generation","Nathaniel Inglis","Mauritania"],["Yahya N'Diaye","Power Generation","Nathaniel Inglis","Mauritania"],["cheikh elghadhi","Power Generation","Nathaniel Inglis","Mauritania"],["mamadoudiammoctar diallo","Process","Ahmed Faisal","Tasiast"],["MohamedMahmoud MohamedSalem","Process","Ahmed Faisal","Tasiast"],["Saviya Cheiffa","Process","Ahmed Faisal","Tasiast"],["Yahya Ngaide","Process","Ahmed Faisal","Tasiast"],["Mohamed Fall","Process","Ahmed Faisal","Tasiast"],["Boubou Sow","Process","Ahmed Faisal","Tasiast"],["ould ehelsidibrahim","Process","Ahmed Faisal","Tasiast"],["karim diabira","Process","Ahmed Faisal","Tasiast"],["edditeyeb amreine","Process","Ahmed Faisal","Tasiast"],["Shepherd katena","Process","Ahmed Faisal","Tasiast"],["mariemsehla cheikhsaadbouh","Process","Ahmed Faisal","Tasiast"],["Mbodj Assane","Process","Ahmed Faisal","Tasiast"],["Abdellahi Bah","Process","Ahmed Faisal","Tasiast"],["Mohamed Habiboullah Imijine","Process","Ahmed Faisal","Tasiast"],["Dialagui LoMamadou","Process","Ahmed Faisal","Tasiast"],["youssoupha abdoulayegueye","Process","Ahmed Faisal","Tasiast"],["moussa souleymanesy","Process","Ahmed Faisal","Tasiast"],["abdel ntaghry","Process","Ahmed Faisal","Tasiast"],["ahmedouna ouldelmahjoub","Process","Ahmed Faisal","Tasiast"],["Adel BenFatma","Process","Ahmed Faisal","Tasiast"],["mamadou khalidoudiop","Process","Ahmed Faisal","Tasiast"],["FallyMassamba Thieye","Process","Ahmed Faisal","Tasiast"],["boubakar bouka","Process","Ahmed Faisal","Tasiast"],["Ousseynou M'Bodj","Process","Ahmed Faisal","Tasiast"],["moulayeahmed mbareck","Process","Ahmed Faisal","Tasiast"],["ndey dahi","Process","Ahmed Faisal","Tasiast"],["ElyCheikh Hachem","Process","Ahmed Faisal","Tasiast"],["mohamedabderrahmane dembasall","Process","Ahmed Faisal","Tasiast"],["melainine ahmeddeyna","Process","Ahmed Faisal","Tasiast"],["ahmed ahmedouvall","Process","Ahmed Faisal","Tasiast"],["djibrilwade ba","Process","Ahmed Faisal","Tasiast"],["brahim mohamed babou","Process","Ahmed Faisal","Tasiast"],["sidiahmed Maleck","Process","Ahmed Faisal","Tasiast"],["abdellahi soueilem","Process","Ahmed Faisal","Tasiast"],["mohamedlemine bamba","Process","Ahmed Faisal","Tasiast"],["Cherif Sweidena","Process","Ahmed Faisal","Tasiast"],["sambamalick ba","Process","Ahmed Faisal","Tasiast"],["Brian Brian.MWright","Process","Ahmed Faisal","Tasiast"],["ismail diop","Process","Ahmed Faisal","Tasiast"],["DameYare Fall","Process","Ahmed Faisal","Tasiast"],["Ramla Memady","Process","Ahmed Faisal","Tasiast"],["mohamed ahmed","Process","Ahmed Faisal","Tasiast"],["Melky Maruba","Process","Ahmed Faisal","Tasiast"],["Maxwell Toffah","Process","Ahmed Faisal","Tasiast"],["ramadan demba","Process","Ahmed Faisal","Tasiast"],["Brahim Ahmed Heibatt","Process","Ahmed Faisal","Tasiast"],["Mohamedlemine Madick","Process","Ahmed Faisal","Tasiast"],["Dieng Harouna","Process","Ahmed Faisal","Tasiast"],["cheikh teyib","Process","Ahmed Faisal","Tasiast"],["Alioun Coulibaly","Process","Ahmed Faisal","Tasiast"],["ely cheikhmoussa","Process","Ahmed Faisal","Tasiast"],["Cheikh Elkhadar","Process","Ahmed Faisal","Tasiast"],["CheikhSaadBouh Bah","Process","Ahmed Faisal","Tasiast"],["yerim diop","Process","Ahmed Faisal","Tasiast"],["alioune sow","Process","Ahmed Faisal","Tasiast"],["elemine sidibe","Process","Ahmed Faisal","Tasiast"],["Woppa Diop","Process","Ahmed Faisal","Tasiast"],["mohamed hankouche","Process","Ahmed Faisal","Tasiast"],["Abdellahi Salem","Process","Ahmed Faisal","Tasiast"],["Touhana Sidiahmed","Process","Ahmed Faisal","Tasiast"],["Abderahmane Sidi Mohamed","Process","Ahmed Faisal","Tasiast"],["Laereibiya Moulay","Process","Ahmed Faisal","Tasiast"],["mohamedsalem mohamedkarachi","Process","Ahmed Faisal","Tasiast"],["Johannes Anderson","Process","Ahmed Faisal","Tasiast"],["fatma varwa","Process","Ahmed Faisal","Tasiast"],["Willem Erasmus","Process","Ahmed Faisal","Tasiast"],["tahirouamadou dia","Process","Ahmed Faisal","Tasiast"],["Ahmed Faisal","Process","Ahmed Faisal","Tasiast"],["MohamedSalem Soule","Process","Ahmed Faisal","Tasiast"],["Mariem Haballa","Process","Ahmed Faisal","Tasiast"],["ndiaye kane","Process","Ahmed Faisal","Tasiast"],["cheikh Ba","Process","Ahmed Faisal","Tasiast"],["Femi Awobiyi","Process","Ahmed Faisal","Tasiast"],["Alfred Effisah","Process","Ahmed Faisal","Tasiast"],["Sidi Ahmed Sidi Ahmed","Process Electrical","Johannes Anderson","Tasiast"],["Abdellahi Bah","Process Electrical","Johannes Anderson","Tasiast"],["DameYare Fall","Process Electrical","Johannes Anderson","Tasiast"],["cheikh teyib","Process Electrical","Johannes Anderson","Tasiast"],["Touhana Sidiahmed","Process Electrical","Johannes Anderson","Tasiast"],["Willem Erasmus","Process Electrical","Johannes Anderson","Tasiast"],["Mariem Haballa","Process Electrical","Johannes Anderson","Tasiast"],["Amy Hmeida","Project","Evan DeWitt","Mauritania"],["Thierno Ndaw","Project","Evan DeWitt","Mauritania"],["Mohamed Abeidy","Project","Evan DeWitt","Mauritania"],["Aboubacr Elvadel","Project","Evan DeWitt","Mauritania"],["SidiMohamed Lehbib","Project","Evan DeWitt","Mauritania"],["Evan DeWitt","Project","Evan DeWitt","Mauritania"],["Mohamed Ahmed Darja","Project","Evan DeWitt","Mauritania"],["Sidi Yeghle","Project","Evan DeWitt","Mauritania"],["Abou Konate","Project","Evan DeWitt","Mauritania"],["Zouiten Amenallah","Project","Evan DeWitt","Mauritania"],["Abdellahi Limam","Project","Evan DeWitt","Mauritania"],["Mohamed Lemine Horma","Project","Evan DeWitt","Mauritania"],["Sidi Mohamed Oumar","Project","Evan DeWitt","Mauritania"],["Bakhitzhan Baiteliov","SCM","Bakhitzhan Baiteliov","Tasiast"],["ElMoustapha MamadouGaye","SCM","Bakhitzhan Baiteliov","Tasiast"],["Abdaty Ahmed Salem","SCM","Bakhitzhan Baiteliov","Tasiast"],["Luc Gauthier","SCM","Bakhitzhan Baiteliov","Tasiast"],["Gawssou Toure","SCM","Bakhitzhan Baiteliov","Tasiast"],["Amadou Dieng","SCM","Bakhitzhan Baiteliov","Tasiast"],["Amadou Lam","Security","Moulaye Sfitt","Tasiast"],["MSP MSP","Security","Moulaye Sfitt","Tasiast"],["Abdellahi souedatt","Security","Moulaye Sfitt","Tasiast"],["Souleymane Dieng","Security","Moulaye Sfitt","Tasiast"],["Abou Ndiaye","Security","Moulaye Sfitt","Tasiast"],["Celestino deabreu","Security","Moulaye Sfitt","Tasiast"],["Bento Fernandes","Security","Moulaye Sfitt","Tasiast"],["Mamadou Toumbou","Security","Moulaye Sfitt","Tasiast"],["Mamadou AliouneSall","Security","Moulaye Sfitt","Tasiast"],["ElyCheikh CheikhMohamedFadel","Security","Moulaye Sfitt","Tasiast"],["soc coordinators","Security","Moulaye Sfitt","Tasiast"],["Boubacar Keita","Security","Moulaye Sfitt","Tasiast"],["wague diarra","Security","Moulaye Sfitt","Tasiast"],["Ndiouck Ishagh","Security","Moulaye Sfitt","Tasiast"],["Cheikh Tidjane Sy","Security","Moulaye Sfitt","Tasiast"],["eby saleh","Security","Moulaye Sfitt","Tasiast"],["Abderrahim. Ba","Security","Moulaye Sfitt","Tasiast"],["Moulaye Sfitt","Security","Moulaye Sfitt","Tasiast"],["Moctar Adama Ba","Security","Moulaye Sfitt","Tasiast"],["BrahimAhmed Ndiak","Security","Moulaye Sfitt","Tasiast"],["MohamedMourad Baouba","Security","Moulaye Sfitt","Tasiast"],["Cheikh Moulaye ElHacen","Security","Moulaye Sfitt","Tasiast"],["AmarVall Maouloud","Security","Moulaye Sfitt","Tasiast"],["Mohamed ElbouElMamoune","Security","Moulaye Sfitt","Tasiast"],["cheikh keletigui Diakite","Security","Moulaye Sfitt","Tasiast"],["Bocar ndiaye","Security","Moulaye Sfitt","Tasiast"],["Madiop Diop","Security","Moulaye Sfitt","Tasiast"],["abdelaziz mohamedou","Security","Moulaye Sfitt","Tasiast"],["Abdoul Ba","Security","Moulaye Sfitt","Tasiast"],["MedAbdallahi Oumar","SENISA","Mahfoudh Telmoud","Tasiast"],["khaled hadwani","SENISA","Mahfoudh Telmoud","Tasiast"],["cheikhnaji henoun","SENISA","Mahfoudh Telmoud","Tasiast"],["Mawa ElAghib","SENISA","Mahfoudh Telmoud","Tasiast"],["DameMoctar Dieng","SENISA","Mahfoudh Telmoud","Tasiast"],["Mor Fall","SITE ELECTRICAL-LAMAS","Nathaniel Inglis","Tasiast"],["Mariem Bezeid","SITE ELECTRICAL-LAMAS","Nathaniel Inglis","Tasiast"],["Abderahmane Sidi Mohamed","SITE ELECTRICAL-LAMAS","Nathaniel Inglis","Tasiast"],["Isaac Crankson","SITE ELECTRICAL-LAMAS","Nathaniel Inglis","Tasiast"],["Idoumou Saadna","SITE ELECTRICAL-LAMAS","Nathaniel Inglis","Tasiast"],["Ibrahima Anne","Support Services","Moctar Salem Lab","Mauritania"],["Lenad Tachefine","Support Services","Moctar Salem Lab","Mauritania"],["Moctar Salem Lab","Support Services","Moctar Salem Lab","Mauritania"],["khouna ndeyane","Support Services","Moctar Salem Lab","Mauritania"],["alioune lamine mbodj","Support Services","Moctar Salem Lab","Mauritania"],["Ahmed Salem Deyine","Support Services","Moctar Salem Lab","Mauritania"],["Mohamed Khouna","Support Services","Moctar Salem Lab","Mauritania"],["Abderrahmane Sarr","Support Services","Moctar Salem Lab","Mauritania"],["Mohamed Didi","Support Services","Moctar Salem Lab","Mauritania"],["Fatimetou Yewgat","Support Services","Moctar Salem Lab","Mauritania"],["Oumar Aly Ndaw","Support Services","Moctar Salem Lab","Mauritania"],["sidya ahmedsalem","Support Services","Moctar Salem Lab","Mauritania"],["Ainina ElMeki","Support Services","Moctar Salem Lab","Mauritania"],["Alioune Teyeb","Support Services","Moctar Salem Lab","Mauritania"],["Khouna Mohamed Khouna","Support Services","Moctar Salem Lab","Mauritania"],["Mohamed Lemine Mohamed","Support Services","Moctar Salem Lab","Mauritania"],["Boubacar Thiam","Support Services","Moctar Salem Lab","Mauritania"],["MohamedLemine Chineidher","Support Services","Moctar Salem Lab","Mauritania"],["ElyMohamedSalem ElyHadad","Support Services","Moctar Salem Lab","Mauritania"],["abdellahi ahmedzeine","Support Services","Moctar Salem Lab","Mauritania"],["Abdellahi Senni","Support Services","Moctar Salem Lab","Mauritania"],["Chrif Chrif","Support Services","Moctar Salem Lab","Mauritania"],["mohamed safra","Support Services","Moctar Salem Lab","Mauritania"],["Cheikh Bouh","Support Services","Moctar Salem Lab","Mauritania"],["cheikh boubacar","Support Services","Moctar Salem Lab","Mauritania"],["Yacoub Boubacarfall","Support Services","Moctar Salem Lab","Mauritania"],["Cheikh Mohamed","Tasiast Aerodrome","Hana Abeidarrahmane","Mauritania"],["Ahmed Mohamed Lemine","Tasiast Aerodrome","Hana Abeidarrahmane","Mauritania"],["Percy Cuscaden","Tasiast Aerodrome","Hana Abeidarrahmane","Mauritania"],["Mohamedou MohamedAbdellah","Tasiast Aerodrome","Hana Abeidarrahmane","Mauritania"],["Mariam Gaye","Team Hamza","Hamza Mohamed Lemine","Tasiast"],["jenge Engelbrecht","Team Hamza","Hamza Mohamed Lemine","Tasiast"],["Sidi Mohamed Habib","Team Hamza","Hamza Mohamed Lemine","Tasiast"],["HSE MSA.LAB","Team Hamza","Hamza Mohamed Lemine","Tasiast"],["yerim diop","Team Hamza","Hamza Mohamed Lemine","Tasiast"],["mohamed hankouche","Team Hamza","Hamza Mohamed Lemine","Tasiast"],["Amadou Dieng","Team Hamza","Hamza Mohamed Lemine","Tasiast"],["ndiaye kane","Team Hamza","Hamza Mohamed Lemine","Tasiast"],["Hamza Ely","Tech-Services","Kirk Klassen","Tasiast"],["Andrew Borschneck","Tech-Services","Kirk Klassen","Tasiast"],["zeidane ahmed vall","Tech-Services","Kirk Klassen","Tasiast"],["viacheslav urmazov","Tech-Services","Kirk Klassen","Tasiast"],["hdeid mahmoud","Tech-Services","Kirk Klassen","Tasiast"],["Sidi Ahmed Sidi Ahmed","Tech-Services","Kirk Klassen","Tasiast"],["Mahfoudh Telmoud","Tech-Services","Kirk Klassen","Tasiast"],["Jaavar Elmaaly","Tech-Services","Kirk Klassen","Tasiast"],["Ahmedou Mohamdou Elkhehle","Tech-Services","Kirk Klassen","Tasiast"],["mohamed ahmed lebatt","Tech-Services","Kirk Klassen","Tasiast"],["mohamedsalem abdellahi","Tech-Services","Kirk Klassen","Tasiast"],["mohamedou mohamed mahmoud","Tech-Services","Kirk Klassen","Tasiast"],["Binta Dia","Tech-Services","Kirk Klassen","Tasiast"],["Ryan Betts","Tech-Services","Kirk Klassen","Tasiast"],["Elhadi Ahmed Elhadi","Tech-Services","Kirk Klassen","Tasiast"],["Sofiane Debagha","Tech-Services","Kirk Klassen","Tasiast"],["Slama Lafdhal","Tech-Services","Kirk Klassen","Tasiast"],["Sidahmed elmoustaph","Tech-Services","Kirk Klassen","Tasiast"],["Lauren Shyluk","Tech-Services","Kirk Klassen","Tasiast"],["Ahmed Taleb Zeidan","Tech-Services","Kirk Klassen","Tasiast"],["Mohamed Hamoume","Tech-Services","Kirk Klassen","Tasiast"],["mohamed ould brahimouldahmed","Tech-Services","Kirk Klassen","Tasiast"],["Brahim CTourad MedMahmoud","Tech-Services","Kirk Klassen","Tasiast"],["Elkhalifa Lemghalaf","Tech-Services","Kirk Klassen","Tasiast"],["Brahim Mahmoud Elhafedh","Tech-Services","Kirk Klassen","Tasiast"],["Yakhouba Tandia","Tech-Services","Kirk Klassen","Tasiast"],["Hamady Ndiankou Ndiaye","Tech-Services","Kirk Klassen","Tasiast"],["Mohamed Hemed","Tech-Services","Kirk Klassen","Tasiast"],["isselmou mohamed","Tech-Services","Kirk Klassen","Tasiast"],["Ahmed ould Mohamed Lemine","Tech-Services","Kirk Klassen","Tasiast"],["cheikh ba 2","Tech-Services","Kirk Klassen","Tasiast"],["izidbih valy","Tech-Services","Kirk Klassen","Tasiast"],["Daniela Almeida","Tech-Services","Kirk Klassen","Tasiast"],["Jela mohamedmeyara","Tech-Services","Kirk Klassen","Tasiast"],["Phillip Chugg","Tech-Services","Kirk Klassen","Tasiast"],["Senny Elhafedh","Tech-Services","Kirk Klassen","Tasiast"],["CheikhTijane Ndiaye","Tech-Services","Kirk Klassen","Tasiast"],["Elloulah Choumad","Tech-Services","Kirk Klassen","Tasiast"],["Babe MohamedSidi","Tech-Services","Kirk Klassen","Tasiast"],["Elmamy Etangy","Tech-Services","Kirk Klassen","Tasiast"],["Kirk Klassen","Tech-Services","Kirk Klassen","Tasiast"],["Cheikh Nema Hamady","Tech-Services","Kirk Klassen","Tasiast"],["abdoulaye boubou niang","Tech-Services","Kirk Klassen","Tasiast"],["oumar Ba","Tech-Services","Kirk Klassen","Tasiast"],["Abdellahi ElBambary","Tech-Services","Kirk Klassen","Tasiast"],["Wawa Ahmed","Tech-Services","Kirk Klassen","Tasiast"],["samba aly diorbo","Tech-Services","Kirk Klassen","Tasiast"],["Nezar Beyatt","Tech-Services","Kirk Klassen","Tasiast"],["Amadou.Sao Sao","Training","Bass Bass","Mauritania"],["Bass Bass","Training","Bass Bass","Mauritania"],["Ismail Makram","Training","Bass Bass","Mauritania"],["Ridha Kardous","Training","Bass Bass","Mauritania"],["Jiyid Mohamed Ahmed","Training","Bass Bass","Mauritania"],["MohamedLemine Boubacar Fane","Training","Bass Bass","Mauritania"],["Isselmou AhmedDarja","Training","Bass Bass","Mauritania"],["Zoubeir Chaabani","Training","Bass Bass","Mauritania"],["CheikhElMamy Noueighidh","Training","Bass Bass","Mauritania"],["Abdesslam YaliSen","Training","Bass Bass","Mauritania"],["Saidou Dia","Training","Bass Bass","Mauritania"],["Malick Ndiath","Training","Bass Bass","Mauritania"],["Demba Yali Ba","Training","Bass Bass","Mauritania"]];
+
+/* ---------- Members added by hand (kept even when a new team list is loaded) ---------- */
+const EXTRA_TEAM = [
+  ["Luc Gauthier","SCM","","Tasiast","luc.gauthier@kinross.com"],
+  ["Andrew Borschneck","GM","","Tasiast","andrew.borschneck@kinross.com"]
+];
+
+/* ---------- Forwood user directory: [forwoodUuid, email, firstName, lastName, preferredName, username, status] ---------- */
+const DEFAULT_USERS = [["35790","harouna.thiam@kinross.com","Harouna","Thiam","","harouna.thiam","ACTIVE"],["22451","ahmedmahmoud.eleminevall@kinross.com","AhmedMahmoud","ElemineVall","","ahmedmahmoud.eleminevall","ACTIVE"],["20346","vladimir.shepel@kinross.com","Vladimir","Shepel","","vladimir-shepel","ACTIVE"],["20304","amadou.djigo@kinross.com","Amadou","Djigo","","amadou-cheikhabdoulaye-djigo","ACTIVE"],["22502","ndiaye.kane@kinross.com","ndiaye","kane","","ndiaye.kane","ACTIVE"],["19965","nemine.nemine@kinross.com","Nemine","Nemine","","nemine.nemine","ACTIVE"],["24685","moctaradama.ba@kinross.com","Moctar Adama","Ba","","moctaradama.ba","ACTIVE"],["29971","brian.mwright@kinross.com","Brian","Brian.MWright","","brian.mwright","ACTIVE"],["24619","sidimohamed.oumar@kinross.com","Sidi Mohamed","Oumar","","sidimohamed.oumar","ACTIVE"],["31818","jenge.engelbrecht@kinross.com","jenge","Engelbrecht","","jenge.engelbrecht","ACTIVE"],["20336","mohamedsalem.soueilem@kinross.com","MohamedSalem","Soueilem","","mohamedsalemsoueilem","ACTIVE"],["20312","moulayeahmed.hmoudy@kinross.com","Moulaye Ahmed","Hamoudy","","moulayahmed-hamoudy-moulayidriss","ACTIVE"],["24863","abdelaziz.mohamedou@kinross.com","abdelaziz","mohamedou","","abdelaziz.mohamedou","ACTIVE"],["35251","abhamadi@kinross.com","Abdelkader","Hamadi","","abhamadi","ACTIVE"],["19968","eboubecrine.elhadramy@kinross.com","Eboubecrine","ElHadramy","Eboubecrine","eboubecrineelhadramy","ACTIVE"],["20250","ahmed.boushab@kinross.com","Ahmed","Boushab","Boushab","ahmed.boushab","ACTIVE"],["29291","mahfoudh.telmoud@kinross.com","Mahfoudh","Telmoud","","mahfoudh.telmoud","ACTIVE"],["29127","viacheslav.urmazov@kinross.com","viacheslav","urmazov","","viacheslav.urmazov","ACTIVE"],["27819","mohamed.lehreitani@kinross.com","Mohamed.","Lehreitani","","mohamed.lehreitani","ACTIVE"],["20321","nathaniel.inglis@kinross.com","Nathaniel","Inglis","","nathanielinglis","ACTIVE"],["27352","zeinebou.breihmatt@kinross.com","Zeinebou","Breihmatt","","zeinebou.breihmatt","ACTIVE"],["20317","mohamed.sidiahmedou@kinross.com","Mohamed","Sidi Ahmedou","","mohamed-maouloud-sidiahmedou","ACTIVE"],["20679","khalihine.alyahmed@kinross.com","Khalihine","Aly Ahmed","","khalihine.alyahmed","ACTIVE"],["20401","kirk.klassen@kinross.com","Kirk","Klassen","Kirk","kirk.klassen","ACTIVE"],["32387","beilah.bacar@kinross.com","Beilah","Bacar","","beilahbacar","ACTIVE"],["27884","soc.coordinators@kinross.com","soc","coordinators","","soc.coordinators","ACTIVE"],["20338","lekhlive.dahmed@kinross.com","Lekhlive","Dahmed","","lekhlivedahmed","ACTIVE"],["19962","abdelmoumin.ahmed@kinross.com","Abdelmoumin","Ahmed","Abdelmoumen","abdelmoumen","ACTIVE"],["22455","saidou.dia@kinross.com","Saidou","Dia","","saidou.dia","ACTIVE"],["36332","jason.fletcher@mts-btp.com","Jason","Fletcher","","jason.fletcher","ACTIVE"],["20337","medelhaiba.abdelaziz@kinross.com","MedElHaiba","AbdelAziz","","medelhaibaabdelaziz","ACTIVE"],["25892","mohamed.limam@kinross.com","Mohamed","Limam","","mohamed.limam","ACTIVE"],["20315","housseinou.amadoumbodj@kinross.com","Ousseynou","M'Bodj","","azou-housseynou-adama-mbodj","ACTIVE"],["22211","sidimohamed.hemah@kinross.com","Sidi Mohamed","Hemah","","sidimohamed","ACTIVE"],["20316","fatimetou.yewgat@kinross.com","Fatimetou","Yewgat","","fatimetou-mohamed-yewgat","ACTIVE"],["30212","mohamedlemine.sidibadi@kinross.com","mohamedlemine","sidibadi","","mohamedlemine.sidibadi","ACTIVE"],["32356","khalidouelhousseine.ba@kinross.com","Khalidou Elhousseine","Ba","","khalidouelhousseine.ba","ACTIVE"],["35756","cheikhidoumou.elghadhi@kinross.com","cheikh","elghadhi","","cheikhidoumou.elghadhi","ACTIVE"],["20332","eyahi.elmoueyed@kinross.com","Eyahi","Elmoueyed","","eyahielmoueyed","ACTIVE"],["24660","mohamedmourad.baouba@kinross.com","MohamedMourad","Baouba","","mohamedmourad.baouba","ACTIVE"],["22070","mohamedahid.mohamed@kinross.com","Mohamed Ahid","Mohamed","","mohamedahid.mohamed","ACTIVE"],["20359","syoumar.souleymane@kinross.com","SyOumar","Souleymane","","syoumarsouleymane","ACTIVE"],["20330","ahmed.mbokhoukha@kinross.com","Ahmed","Mbokhoukha","","ahmedmbokhoukha","ACTIVE"],["20327","abdellahi.abdellahi2@kinross.com","Abdellahi","Abdellahi","","abdellahiabdellahi","ACTIVE"],["19966","hennoune.abdelmejid@kinross.com","Hennoune","Abdelmjid","","hennouneabdelmejid","ACTIVE"],["26966","mohamedelmamy.etangy@kinross.com","MohamedElmamy","Etangy","Elmamy","mohamedelmamy.etangy","ACTIVE"],["20301","nezar.beyatt@kinross.com","Nezar","Beyatt","","nezar-ahmed-beyatt","ACTIVE"],["22463","khouna.ndeyane@kinross.com","khouna","ndeyane","","khouna.ndeyane","ACTIVE"],["28613","mariem.haballa@kinross.com","Mariem","Haballa","","mariem.haballa","ACTIVE"],["22609","lucas.reis@kinross.com","Lucas","Reis","","lucas.reis","ACTIVE"],["19969","johannes.anderson@kinross.com","Johannes","Anderson","","johannes.anderson","ACTIVE"],["22505","sidiahmed.ouldahmed@kinross.com","sidiahmed","Maleck","","sidiahmed.ouldahmed","ACTIVE"],["20331","bouh.sleiman@kinross.com","Bouh","Sleiman","","bouhsleiman","ACTIVE"],["21778","mamadou.sadioniang@kinross.com","Mamadou","Sadio Niang","","mamadou.sadioniang","ACTIVE"],["20392","jack.hendrickson@kinross.com","Jack","Hendrickson","Jack","jack.hendrickson","ACTIVE"],["20323","alioun.mohamedy@kinross.com","Alioun","Mohamedy","","aliounmohamedy","ACTIVE"],["30214","izidbih.valy@kinross.com","izidbih","valy","","izidbih.valy","ACTIVE"],["20345","amadou.dieng@kinross.com","Amadou","Dieng","","amadoudieng","ACTIVE"],["20310","brahim.vall@kinross.com","Brahim","Vall","","brahim-ahmedvall-boucheiloul","ACTIVE"],["20400","saleck.ahmedou@kinross.com","Saleck","Ahmedou","","saleck.ahmedou","ACTIVE"],["31188","andrew.borschneck@kinross.com","Andrew","Borschneck","","andrew.borschneck","ACTIVE"],["32672","hamdy.khairou@kinross.com","Hamdy","Khairou","","hamdy.khairou","ACTIVE"],["20403","isselmou.ahmeddarja@kinross.com","Isselmou","AhmedDarja","","isselmou.ahmeddarja","ACTIVE"],["34502","mariem.bezeid@kinross.com","Mariem","Bezeid","","mariem.bezeid","ACTIVE"],["19967","william.macdonald@kinross.com","William","Macdonald","","williammacdonald","ACTIVE"],["22530","cheikh.mamina@azimagroup.com","HSE","Azima","","hse.azima","ACTIVE"],["27358","touhana.sidiahmed@kinross.com","Touhana","Sidiahmed","","tohanasidiahmed","ACTIVE"],["20663","mariem.rajel@kinross.com","Mariem","Rajel","","mariem.rajel","ACTIVE"],["19961","hamza.mohamedlemine@kinross.com","Hamza","Mohamed Lemine","","hamzalemine","ACTIVE"],["22583","shabibhabib@kinross.com","Sidi Mohamed","Habib","","shabibhabib","ACTIVE"],["21460","ahlam.chah@kinross.com","Ahlam","Chah","","ahlam.chah","ACTIVE"],["34114","mohamedlemine.chineidher@kinross.com","MohamedLemine","Chineidher","","mohamedlemine","ACTIVE"],["32773","femi.awobiyi@kinross.com","Femi","Awobiyi","","femi.awobiyi","ACTIVE"],["25893","mouamar.elmokhtar@kinross.com","mouamar","elmokhtar","","mouamar.elmokhtar","ACTIVE"],["20350","gawssou.toure@kinross.com","Gawssou","Toure","","gawssoutoure","ACTIVE"],["32670","oumoukelthoum.sow@kinross.com","OumouKelthoum","Sow","","oumoukelthoum.sow","ACTIVE"],["22508","yerim.diop@kinross.com","yerim","diop","","yerim.diop","ACTIVE"],["25467","brahim.mohamedmahmoud@kinross.com","Brahim","Mahmed Mahmoud","","bctmmahmoud","ACTIVE"],["28592","maurice.sarr@cis-integratedservices.com","Maurice","Sarr CNA","","maurice.sarr","ACTIVE"],["19960","caleb.trease@kinross.com","Caleb","Trease","","caleb.trease","ACTIVE"],["20314","ahmedsalem.deyine@kinross.com","Ahmed Salem","Deyine","","ahmedsalem-deyine-kehmess","ACTIVE"],["20334","sidimohamedmohamedvall.mohamedvall@kinross.com","SidiMohamedMohamedVall","lMohamedVall","","sidimohamedmohamedvallmohamedvall","ACTIVE"],["34458","elloulah.choumad@kinross.com","Elloulah","Choumad","","elloulahchoumad","ACTIVE"],["24929","cheikh.hamady@optorgmining.com","Chiekh Hamady","Optorg","","cheikh.hamady","ACTIVE"],["22496","melainine.ahmeddeyna@kinross.com","melainine","ahmeddeyna","","melainine.ahmeddeyna","ACTIVE"],["31705","hadou.yacoub@kinross.com","Hadou.","Yacoub","","hadou.yacoub","ACTIVE"],["21784","wawa.ouldahmed@kinross.com","Wawa","Ahmed","","wawa.ouldahmed","ACTIVE"],["24642","aboubacr.elvadel@kinross.com","Aboubacr","Elvadel","","aboubacr.elvadel","ACTIVE"],["32669","dedday.dbeihi@kinross.com","Dedday","Dbeihi","","dedday.dbeihi","ACTIVE"],["22446","mohamedsaleck.heyine@kinross.com","MohamedSaleck","Heyine","","mohamedsaleck.heyine","ACTIVE"],["22447","elhacen.bouhoubeiny@kinross.com","ElHacen","Bouhoubeiny","","elhacen.bouhoubeiny","ACTIVE"],["26306","hamza.ely@kinross.com","Hamza","Ely","","elyhamza","ACTIVE"],["28752","celestino.deabreu@kinross.com","Celestino","deabreu","","celestino.deabreu","ACTIVE"],["22512","elghoutoub.mohamedkoum@kinross.com","elghoutoub","mohamedkoum","","elghoutoub.mohamedkoum","ACTIVE"],["27338","lauren.shyluk@kinross.com","Lauren","Shyluk","","lauren.shyluk","ACTIVE"],["24697","mrottvshse@cis-catering.com","QHSE","CNA","","mrottvshse","ACTIVE"],["32262","brahim.lehweichy@kinross.com","Brahim","Lehweichy","","brahim.lehweichy","ACTIVE"],["35789","moctarba@kinross.com","Moctar","Ba","","moctar.ba","ACTIVE"],["22493","mamadoudiammoctar.diallo@kinross.com","mamadoudiammoctar","diallo","","mamadoudiammoctar.diallo","ACTIVE"],["22452","jeddou.ahmedlevram@kinross.com","Jeddou","AhmedLevram","","jeddou.ahmedlevram","ACTIVE"],["35716","houriya.elada@kinross.com","houriya","elada","","houriya.elada","ACTIVE"],["20339","abderrahmane.edahi@kinross.com","Abderrahmane","Edahi","","abderrahmaneedahi","ACTIVE"],["20357","cheikh.bouh@kinross.com","Cheikh","Bouh","","cheikhbouh","ACTIVE"],["21795","hamadyndiankou.ndiaye@kinross.com","Hamady Ndiankou","Ndiaye","","hamadyndiankou.ndiaye","ACTIVE"],["24693","abou.ndiaye@kinross.com","Abou","Ndiaye","","a.ndiaye","ACTIVE"],["21772","mohamed.sadvarah@kinross.com","Mohamed","Sad Varah","","mohamed.sadvarah","ACTIVE"],["21764","elhadj.sy@kinross.com","Elhadj","Sy","","elhadj.sy","ACTIVE"],["20335","jaylem.manhas@kinross.com","Jaylem","Manhas","","jaylemsmanhas","ACTIVE"],["34884","olga.stepanova@kinross.com","Olga","Stepanova","","olga.stepanova","ACTIVE"],["28543","khaled.chalbi@cis-integratedservices.com","Khaled","Chalbi CNA","","khaled.chalbi","ACTIVE"],["35568","oumar.gaye@msalabs.com","Oumar","Gaye","","oumar.gaye","ACTIVE"],["34472","lenad.tachefine@kinross.com","Lenad","Tachefine","","lenad.tachefine","ACTIVE"],["21790","mohamed.ahmedlebatt@kinross.com","mohamed","ahmed lebatt","","mohamed.ahmedlebatt","ACTIVE"],["35351","phillip.chugg@mts-btp.com","Phillip","Chugg","","phillip.chugg","ACTIVE"],["30184","yahya.n'diaye@kinross.com","Yahya","N'Diaye","","yahya.ndiaye","ACTIVE"],["34316","daniela.almeida@kinross.com","Daniela","Almeida","","d.almeida","ACTIVE"],["24661","elkhalifa.lemghalef@kinross.com","Elkhalifa","Lemghalaf","","elkhalifalemghalaf","ACTIVE"],["22466","oumaraly.ndaw@kinross.com","Oumar Aly","Ndaw","","oumaraly.ndaw","ACTIVE"],["20325","philip.deweerdt@kinross.com","Philip","De Weerdt","","philippusdeweerdt","ACTIVE"],["20329","evan.dewitt@kinross.com","Evan","DeWitt","","evandewitt","ACTIVE"],["31467","abdellahi.habott@kinross.com","Abdellahi","Habott","","abdellahi.habott","DISABLED"],["22555","mariem.bezeid@lamas-group.com","Mariem","Bezeid LAMAS","","hse.lamas","ACTIVE"],["21786","ahmed.ouldmohamedlemine@kinross.com","Ahmed","ould Mohamed Lemine","","ahmed.ouldmohamedlemine","ACTIVE"],["22567","taleb.dheheb@wartsila.com","Wartsila","O&M","","om.wartsila","ACTIVE"],["20343","luc.gauthier@kinross.com","Luc","Gauthier","","lucgauthier","ACTIVE"],["21462","hamidou.diack@kinross.com","Hamidou","Diack","","hamidou.diack","ACTIVE"],["20333","mariam.gaye@kinross.com","Mariam","Gaye","","mariamgaye","ACTIVE"],["20356","mohamed.leminemohamed@kinross.com","Mohamed","Lemine Mohamed","","mohamedleminemohamed","ACTIVE"],["21803","mohamed.abeidy@kinross.com","Mohamed","Abeidy","","mohamed.abeidy","ACTIVE"],["21802","abou.konate@kinross.com","Abou","Konate","","abou.konate","ACTIVE"],["34817","sidimohamed.lehbib@kinross.com","SidiMohamed","Lehbib","","sidimohamed.lehbib","ACTIVE"],["20306","haiba.melainine@kinross.com","Haiba","Malainine","","mohamedelhaiba-malainine-mahe","ACTIVE"],["22510","abdarrahmane.mohamedlemine@kinross.com","abdarrahmane","mohamedlemine","","abdarrahmane.mohamedlemine","ACTIVE"],["32325","ahmedmerhba.dick@kinross.com","Ahmed","Dick","","ahmeddick","ACTIVE"],["22491","karim.diabira@kinross.com","karim","diabira","","karim.diabira","ACTIVE"],["22499","mohamed.hankouche@kinross.com","mohamed","hankouche","","mohamed.hankouche","ACTIVE"],["31135","deidi.chaviikharchi@kinross.com","Deidi","ChaviiKharchi","","deidi.chaviikharchi","ACTIVE"],["20358","elymohamedsalem.elyhadad@kinross.com","ElyMohamedSalem","ElyHadad","","elymohamedsalemelyhadad","ACTIVE"],["29931","bocar.ndiaye@kinross.com","Bocar","ndiaye","","bocar.ndiaye","ACTIVE"],["26108","elycheikh.cheikhmohamedfadel@kinross.com","ElyCheikh","CheikhMohamedFadel","","elycheikh.cheikhmohamedfadel","ACTIVE"],["34487","ba.brahim@kinross.com","Abderrahim.","Ba","","ba.brahim","ACTIVE"],["21821","cheikh.ba2@kinross.com","cheikh","ba 2","","cheikh.ba2","ACTIVE"],["22509","youssoupha.abdoulayegueye@kinross.com","youssoupha","abdoulayegueye","","youssoupha.abdoulayegueye","ACTIVE"],["31587","baba.traore@kinross.com","Baba","Traore","","baba.traore","ACTIVE"],["29147","ryan.betts@kinross.com","Ryan","Betts","","ryan.betts","ACTIVE"],["33951","binta.dia@kinross.com","Binta","Dia","","binta.dia","ACTIVE"],["33937","sellaka.elmamy@kinross.com","Sellaka","Elmamy","","sejoude","ACTIVE"],["33942","mohamedou.hamaden@optorgmining.com","Mohamedou","Hamaden Optorg","","mohamedou.hamaden","ACTIVE"],["25592","ahmed.faisal@kinross.com","Ahmed","Faisal","","ahmed.faisal","ACTIVE"],["21796","cheikhtijane.ndiaye@kinross.com","CheikhTijane","Ndiaye","","cheikhtijane.ndiaye","ACTIVE"],["33530","chimini.mohamed@kinross.com","Chimini","Mohamed","","chiminimohamed","ACTIVE"],["21729","alfred.effisah@kinross.com","Alfred","Effisah","","alfred.effisah","ACTIVE"],["21928","abdoulayealassane.boye@kinross.com","Abdoulaye","Alassane Boye","","abdoulayealassane.boye","ACTIVE"],["21461","cheikh.dbeyhi@kinross.com","Cheikh","Dbeyhi","","cheikh.dbeyhi","ACTIVE"],["21770","mohamed.matta@kinross.com","Mohamed","Matta","","mohamed.matta","ACTIVE"],["33254","mohamed.bihizid@kinross.com","Mohamed yeslem","Bih Izid","","mohamedyeslem","ACTIVE"],["20349","yacoub.boubacarfall@kinross.com","Yacoub","Boubacarfall","","yacoubboubacarfall","ACTIVE"],["29526","yahya.ebnou@kinross.com","yahya","Ebnou","","yahya.ebnou","ACTIVE"],["20351","abdaty.ahmedsalem@kinross.com","Abdaty","Ahmed Salem","","abdatyahmedsalem","ACTIVE"],["21775","moussa.hamda@kinross.com","Hamda","Moussa","","hamda.moussa","ACTIVE"],["21808","sidi.yeghle@kinross.com","Sidi","Yeghle","","sidi.yeghle","ACTIVE"],["22506","taher.amerina@kinross.com","Taher","Amerina","","taher.amerina","ACTIVE"],["22450","mohamedvadel.mohameden@kinross.com","Mohamed Vadel","Mohameden","Vadel","mohamedvadel.mohameden","ACTIVE"],["20326","abdellahi.bah@kinross.com","Abdellahi","Bah","","abdellahi-ahmedou-bah","ACTIVE"],["32808","saviya.cheiffa@kinross.com","Saviya","Cheiffa","","saviya.cheiffa","ACTIVE"],["21789","mohamedlemin.hamoume@kinross.com","Mohamed","Hamoume","","mohamed.hamoume","ACTIVE"],["29684","elmoustapha.mamadougaye@kinross.com","ElMoustapha","MamadouGaye","","elmoustapha.mamadougaye","ACTIVE"],["21767","lawrence.appiah@kinross.com","Lawrence","Appiah","","lawrence.appiah","ACTIVE"],["20398","moulaye.sfitt@kinross.com","Moulaye","Sfitt","Moulaye","moulaye.sfitt","ACTIVE"],["24785","sidiabdoullah.amarouldethman@kinross.com","Sidi Abdoullah","Ethman","","sidi.abdoullah","ACTIVE"],["30841","bakhitzhan.baiteliov@kinross.com","Bakhitzhan","Baiteliov","","bakhitzhan.baiteliov","ACTIVE"],["26963","boubacar.thiam@kinross.com","Boubacar","Thiam","","boubacar.thiam","ACTIVE"],["30211","jelal.mohamedmeyara@kinross.com","Jela","mohamedmeyara","","jelal.mohamedmeyara","ACTIVE"],["22473","mohamed.ouldbrahimouldahmed@kinross.com","mohamed","ould brahimouldahmed","","mohamed.ouldbrahimouldahmed","ACTIVE"],["31452","mtls-site@mtlogs.com","HSE","MTLS","","mtls-site","ACTIVE"],["25690","ahmedmahmoud.sidi@kinross.com","ahmedmahmoud","sidi","","ahmedmahmoud.sidi","ACTIVE"],["21779","saidou.dieng@kinross.com","Saidou","Dieng","","saidou.dieng","ACTIVE"],["21783","tajidine.ghadarou@kinross.com","Tajidine","Ghadarou","","tajidine.ghadarou","ACTIVE"],["24696","ossou.stephane@cis-catering.com","Ossou","Stephane CNA","","ossou.stephane","ACTIVE"],["22395","elhassan.cheiguer@kinross.com","Elhassan","Cheiguer","","elhassan.cheiguer","ACTIVE"],["20402","alioune.bass@kinross.com","Alioune","Bass","Bass","alioune.bass","ACTIVE"],["24786","fodie.diawara@kinross.com","Fodie","Diawara","","fodie.diawara","ACTIVE"],["25982","boubakar.bouka@kinross.com","boubakar","bouka","","boubakar.bouka","ACTIVE"],["22489","fatma.varwa@kinross.com","fatma","varwa","","fatma.varwa","ACTIVE"],["20352","mohamed.khouna@kinross.com","Mohamed","Khouna","","mohamedkhounakhouna","ACTIVE"],["20308","bouh.sidilehzam@kinross.com","Bouh","Sidi Lehzam","","sidilehzam-bouh","ACTIVE"],["21797","yakhouba.tandia@kinross.com","Yakhouba","Tandia","","yakhouba.tandia","ACTIVE"],["22148","stephanusryno.hatting@kinross.com","Stephanus","Hattingh","","stephanusryno.hatting","ACTIVE"],["31462","george.petterson@kinross.com","George","Petterson","","george-petterson","ACTIVE"],["24940","hse@eximo-engineering.com","HSE","Eximo","","hse.eximo","ACTIVE"],["24921","rusty.o'dell@kinross.com","Rusty","ODell","","rusty.odell","ACTIVE"],["22445","mohamedmaouloud.abdellahilasvar@kinross.com","Mohamed","Abdellahi Lasvar","","mohamed.abdellahilasvar","ACTIVE"],["21927","willem.erasmus@kinross.com","Willem","Erasmus","","willem.erasmus","ACTIVE"],["31245","abdellahi.salem@kinross.com","Abdellahi","Salem","","abdellahi.salem","ACTIVE"],["28228","dameyare.fall@kinross.com","DameYare","Fall","","dameyare.fall","ACTIVE"],["19849","sidi.teguedi@kinross.com","Sidi","Teguedi","","sidi.teguedi","ACTIVE"],["20307","cherif.ouldsouedena@kinross.com","Cherif","Sweidena","","cherif-sweidena-yarg","ACTIVE"],["22117","frederic.loubert@kinross.com","Frederic","Loubert","","frederic.loubert","ACTIVE"],["22515","jaavar.elmaaly@kinross.com","Jaavar","Elmaaly","","jaavar.elmaaly","ACTIVE"],["30668","bento.fernandes@kinross.com","Bento","Fernandes","","bento","ACTIVE"],["20340","sofiane.debagha@kinross.com","Sofiane","Debagha","","sofianedebagha","ACTIVE"],["21766","gaye.samba@kinross.com","Samba","Gaye","","gaye.samba","ACTIVE"],["29525","chbihna.benane@kinross.com","chbihna","benane","","chbihna.benane","ACTIVE"],["26059","alioun.idrissmeimoun@kinross.com","Alioun","Meimoun","","alioun.idrissmeimoun","ACTIVE"],["27287","monakmeilid.baba@kinross.com","Monakmeilid","Baba","","monakmeilid.baba","ACTIVE"],["20311","mohamedlemine.horma@kinross.com","Mohamed Lemine","Horma","","mohamedlemine-elkhalil-ahmedhorma","ACTIVE"],["29644","abdoul.sarr@cis-integratedservices.com","Abdoul","Sarr","","abdoul.sarr","ACTIVE"],["29527","mansour.ba@kinross.com","mansour","Ba","","mansour.ba","ACTIVE"],["28858","el.jiyid@kinross.com","Jiyid","Lmehdi","","jelmehdi","ACTIVE"],["22564","moulaye.elbechir@orica.com","HSE","ORICA","","hse.orica","ACTIVE"],["21773","mohamed.habiboullahimijine@kinross.com","Mohamed","Habiboullah Imijine","","mohamed.habiboullahimijine","ACTIVE"],["20399","harry.ferreira@kinross.com","Hermanus","Ferreira","Harry","hermanus.ferreira","DISABLED"],["21805","frederic.peinado@kinross.com","Frederic","Peinado","","frederic.peinado","DISABLED"],["28701","ramla.memady@kinross.com","Ramla","Memady","","ramla.memady","ACTIVE"],["24888","joshua.salo@kinross.com","Joshua","Salo","","joshua.salo","ACTIVE"],["20302","khalifa.sy@kinross.com","Khalifa","Sy","","khalifasy-saleck-mboirick","ACTIVE"],["22485","edditeyeb.amreine@kinross.com","edditeyeb","amreine","","edditeyeb.amreine","ACTIVE"],["24669","abdelaziz.medvall@kinross.com","Abdelaziz","Med Vall","","abdelazizmedvall","ACTIVE"],["24928","soriba.camara@kinross.com","Soriba","Camara","","soriba.camara","ACTIVE"],["28609","lekhel.barcka@kinross.com","Lekhel","Barcka","","lekhel.barcka","ACTIVE"],["27359","mamadou.sidibe@kinross.com","Mamadou","Sidibe","","mamadou.sidibe","ACTIVE"],["28550","fatima.saleck@cis-integratedservices.com","Fatima","Saleck CNA","","fatima.saleck","ACTIVE"],["28517","ahmed.chreiv@kinross.com","Ahmed","Chreiv","Ahmed","ahmed.chreiv","ACTIVE"],["28232","eliyil.mohamedabdellahi@kinross.com","Eliyil","Mohamed Abdellahi","","eliyil.mohamedabdellahi","ACTIVE"],["28230","tidiane.diarra@kinross.com","Tidiane","Diarra","","tidiane.diarra","ACTIVE"],["27026","moulayeelhacen.moulayedriss@kinross.com","MoulayeElHacen","MoulayeDriss","","moulayeelhacen.moulayedriss","ACTIVE"],["27753","joe.rotter2@kinross.com","Joe","Rotter","","joe.rotter","ACTIVE"],["22457","cheikhelmamy.noueighidh@kinross.com","CheikhElMamy","Noueighidh","","cheikhelmamy.noueighidh","ACTIVE"],["22514","toumbo.mohamedelbechir@kinross.com","toumbo","mohamedelbechir","","toumbo.mohamedelbechir","ACTIVE"],["22482","cheikh.teyib@kinross.com","cheikh","teyib","","cheikh.teyib","ACTIVE"],["27283","moussa.djigo@kinross.com","Moussa","Djigo","","moussa.djigo","ACTIVE"],["27285","oumar.sy@kinross.com","Oumar","Sy","","oumar.sy","ACTIVE"],["21785","brahim.ouldmahmoudelhafedh@kinross.com","Brahim","Mahmoud Elhafedh","","brahim.ouldmahmoudelhafedh","ACTIVE"],["22504","sidena.meima@kinross.com","sidena","meima","","sidena.meima","ACTIVE"],["22453","mohamedlemine.boubacarfane@kinross.com","MohamedLemine Boubacar","Fane","","mohamedlemine.boubacarfane","ACTIVE"],["27063","ahmed.elgohari@kinross.com","Ahmed","Elgohari","","ahmed.elgohari","DISABLED"],["21798","brahimctourad.medmahmoud@kinross.com","Brahim CTourad","MedMahmoud","","brahimctourad.medmahmoud","ACTIVE"],["27025","abd.ghoudoussabdallahi@kinross.com","Ghoudouss","Abdallahi","","abd.ghoudoussabdallahi","ACTIVE"],["26488","fathi.benhamda@kinross.com","fathi.","benhamda","","fathi.benhamd","ACTIVE"],["21847","seyidna.saleck@kinross.com","Seyidna","Saleck","","seyidna.saleck","ACTIVE"],["26497","mohamed.sidiabdalla@kinross.com","Mohamed","SidiAbdalla","","mohamed","ACTIVE"],["24641","sidahmed.ghewade@kinross.com","SidAhmed","Guewad","","sidahmed.ghewade","ACTIVE"],["22454","dembayali.ba@kinross.com","Demba","Yali Ba","","dembayali.ba","ACTIVE"],["20354","sidi.jid@kinross.com","Sidi","Jid","","sidiathmanejid","ACTIVE"],["26110","mohamed.cmohamedvadel@kinross.com","Mohamed","MohamedVadel","","mohamed.cmohamedvadel","ACTIVE"],["22513","mohamed.deda@kinross.com","mohamed","deda","","mohamed.deda","ACTIVE"],["26107","amarvall.maouloud@kinross.com","AmarVall","Maouloud","","amarvall.maouloud","ACTIVE"],["22449","fatimetou.hamady@kinross.com","Fatimetou","Hamady","FATY","fatimetou.hamady","ACTIVE"],["21768","mamadou.aboumangane@kinross.com","mamadou","Abou Mangane","Mangane","mamadou.aboumangane","ACTIVE"],["21776","pape.boubouthiam@kinross.com","Pape","Boubou Thiam","","pape.boubouthiam","ACTIVE"],["25009","percy.cuscaden@kinross.com","Percy","Cuscaden","","percy.cuscaden","ACTIVE"],["21791","zeidane.ahmedvall@kinross.com","zeidane","ahmed vall","","zeidane.ahmedvall","ACTIVE"],["24856","cheikhnema.hamady@kinross.com","Cheikh Nema","Hamady","","cheikhnema.hamady","ACTIVE"],["24695","elbekaye.sedigh@kinross.com","Elbekaye","Sedigh","","elbekayesedigh","ACTIVE"],["21794","abdelazize.diop@kinross.com","Abdel Azize","Diop","","abdelazize.diop","ACTIVE"],["24705","sidimouhamed.vall@kinross.com","sidimouhamed","vall","","sidimouhamed.vall","ACTIVE"],["22462","cheikh.boubacar@kinross.com","cheikh","boubacar","","cheikh.boubacar","ACTIVE"],["24683","cheikh.moulayeelhacen@kinross.com","Cheikh","Moulaye ElHacen","","cmelhacen","ACTIVE"],["24668","mohamedlemine.mohamed@kinross.com","Mohamedlemine","Madick","","mohamedlemine.mohamed","ACTIVE"],["22475","abdel.ntaghry@kinross.com","abdel","ntaghry","","abdel.ntaghry","ACTIVE"],["20355","medelmoustapha.ahmedvall@kinross.com","MedElMoustapha","AhmedVall","","medelmoustaphaahmedvall","ACTIVE"],["21769","mohamedcheikh.mohamedcheikh@kinross.com","Mohamed Cheikh","Mohamed Cheikh","","mohamedcheikh.mohamedcheikh","DISABLED"],["24536","karim.abdelsalem@optorgmining.com","Karim","Abdelsalem Optorg","","optorg.mining","ACTIVE"],["22569","jaco.dutoit@smt.network","Jaco Dutoit","SMT","","hse.smt","ACTIVE"],["22568","wsm.hse@worldservicemauritania.com","HSE","World Service Mauritania","","hse.worldservicemauritania","ACTIVE"],["21780","issa.fall@kinross.com","Issa","Fall","","issa.fall","ACTIVE"],["24538","ball.alphabirane@kinross.com","Alpha Birane","Ball","","ball.alphabirane","ACTIVE"],["24537","mohamed.bashar@optorgmining.com","Mohamed BASHAR","Optorg","","mohamed.bashar","ACTIVE"],["24535","michal.vonbenecke@smt.network","Michal","SMT","","michal.vonbeneck","ACTIVE"],["21781","sidi.moulayzeine@kinross.com","Sidi","Moulay Zeine","","sidi.moulayzeine","ACTIVE"],["21813","marthinus.coetzee@kinross.com","Marthinus","Coetzee","","marthinus.coetzee","DISABLED"],["21804","abdoullah.boye@kinross.com","Abdoullah","Boye","","abdoullah.boye","DISABLED"],["21817","hamadou.dem@kinross.com","Hamadou","Dem","","hamadou.dem","DISABLED"],["21806","thierno.ndaw@kinross.com","Thierno","Ndaw","","thierno.ndaw","ACTIVE"],["22581","amadou.daouda@kinross.com","Amadou","Dia","","amadou.daouda","ACTIVE"],["21800","carl.beakey@kinross.com","Carl","Beakey","","carl.beakey","DISABLED"],["21815","zouiten.amenallah@kinross.com","Zouiten","Amenallah","","zouiten.amenallah","ACTIVE"],["22474","oumar.ba@kinross.com","oumar","Ba","","oumar.ba","ACTIVE"],["22478","ahmedouna.ouldelmahjoub@kinross.com","ahmedouna","ouldelmahjoub","","ahmedouna.ouldelmahjoub","ACTIVE"],["22500","mohamedlemine.bamba@kinross.com","mohamedlemine","bamba","","mohamedlemine.bamba","ACTIVE"],["22492","laereibiya.moulay@kinross.com","Laereibiya","Moulay","","laereibiya.moulay","ACTIVE"],["22442","amadou.gueye@kinross.com","amadou","gueye","","amadou.gueye","ACTIVE"],["21761","cheikh.dendou@kinross.com","Cheikh","Dendou","","cheikh.dendou","ACTIVE"],["21762","dioulde.sarr@kinross.com","Dioulde","Sarr","","dioulde.sarr","ACTIVE"],["20300","ababacar.sow@kinross.com","Ababacar","Sow","","ababacar-ibrahima-sow","ACTIVE"],["20303","mohamedlemine.ba@kinross.com","Mohamed","Lemine","","mohamedlemine-cheikhtijane-ba","ACTIVE"],["21727","ahmed.taleb@kinross.com","Ahmed Taleb","Zeidan","","ahmed.taleb","ACTIVE"],["21728","janse.wessels@kinross.com","Janse","Wessels","","janse.wessels","ACTIVE"],["20328","david.plowman@kinross.com","David","Plowman","","davidplowman","DISABLED"],["20347","elana.thibault@kinross.com","Elana","Thibault","","elanathibault","ACTIVE"],["20298","mbodj.assaneadama@kinross.com","Mbodj","Assane","","assane-adama-mbodj","ACTIVE"],["20305","senny.elhafedh@kinross.com","Senny","Elhafedh","","elhafedh-senny-ahmeneamar","ACTIVE"],["20344","evan.lapointe@kinross.com","Evan","Lapointe","","evanlapointe","ACTIVE"],["20322","george.nutor@kinross.com","George","Nutor","","georgenutor","DISABLED"],["20320","maxwell.toffah@kinross.com","Maxwell","Toffah","","maxwelltoffah","ACTIVE"],["20319","melky.maruba@kinross.com","Melky","Maruba","","melkymaruba","ACTIVE"],["20324","samba.thiam@kinross.com","Samba","Thiam","","sambaaly-abdou-thiam","ACTIVE"],["20341","mohamed.hadjsaid@kinross.com","Mohammed","HadjSaid","","mohammedhadjsaid","ACTIVE"],["20299","elycheikh.ouldhachem@kinross.com","ElyCheikh","Hachem","","elycheikh-hachem-eleya","ACTIVE"],["20309","amardhaya.mohamedlehbib@kinross.com","Amar Dhaya","Mohamed Lehbib","","mohamedlehbib-ahmedmahmoud-amardhaya","ACTIVE"],["20313","hana.abeidarrahmane@kinross.com","Hana","Abeidarrahmane","","hana-mohamedfadel-abeidarrahmane","ACTIVE"],["20342","suleyman.bakhshiyev@kinross.com","Suleyman","Bakhshiyev","","suleymanbakhshiyev","ACTIVE"],["20348","elkhalil.abdelvetah@kinross.com","ElKhalil","AbdelVetah","","elkhalilabdelvetah","ACTIVE"],["20353","mohamedousidimohamed@kinross.com","Mohamedou","Sidi Mohamed","","mohamedousidimohamed","DISABLED"],["21463","sidahmed.elmoustaph@kinross.com","Sidahmed","elmoustaph","","sidahmed.elmoustaph","ACTIVE"],["21757","ahmed.bousbai@kinross.com","Ahmed","Bousbai","","ahmed.bousbai","ACTIVE"],["21758","alioun.misselweck@kinross.com","Alioun","Misselweck","","alioun.misselweck","ACTIVE"],["21759","alioune.ba@kinross.com","Alioune","Ba","","alioune.ba","ACTIVE"],["21760","alioun.idriss@kinross.com","alioun","idriss","","alioun.idriss","DISABLED"],["21763","djiby.amadousow@kinross.com","Djiby","Amadou Sow","","djiby.amadousow","ACTIVE"],["21765","ely.haibe@kinross.com","Ely Salem","Haibe","","ely.haibe","DISABLED"],["21774","mohamed.fall@kinross.com","Mohamed","Fall","","mohamed.fall","ACTIVE"],["21777","sadaousmane.diallo@kinross.com","Sada Ousmane","Diallo","","sadaousmane.diallo","ACTIVE"],["21782","mansour.siley@kinross.com","Mansour","Siley","","mansour.siley","ACTIVE"],["21787","aguspriadi.lumbantoruan@kinross.com","Agus","Priadi Lumbantoruan","","aguspriadi.lumbantoruan","DISABLED"],["21792","hdeid.ouldmahmoud@kinross.com","hdeid","mahmoud","","hdeid.ouldmahmoud","ACTIVE"],["21793","isselmou.mohamed@kinross.com","isselmou","mohamed","","isselmou.mohamed","ACTIVE"],["21799","jean-philippe.decaux@kinross.com","Jean-Philippe","Decaux","","jean-philippe.decaux","ACTIVE"],["21807","mamadouabou.ba@kinross.com","MamadouAbou","Ba","","mamadouabou.ba","ACTIVE"],["21809","yaghoub.brahimatt@kinross.com","Yaghoub","Brahimatt","","yaghoub.brahimatt","ACTIVE"],["21810","mohamedbaba.ouldmohamedsalem@kinross.com","Mohamed Baba","Mohamed Salem","","mohamedbaba.ouldmohamedsalem","DISABLED"],["21811","mohamedyahya.ahmedbouh@kinross.com","MohamedYahya","Ahmed Bouh","","mohamedyahya.ahmedbouh","ACTIVE"],["21814","jacques.hough@kinross.com","Jacques","Hough","","jacques.hough","DISABLED"],["21816","adel.benfatma@kinross.com","Adel","BenFatma","","adel.benfatma","ACTIVE"],["21818","mohamedsalem.abdellahi@kinross.com","mohamedsalem","abdellahi","","mohamedsalem.abdellahi","ACTIVE"],["21819","abdoulayeboubou.niang@kinross.com","abdoulaye","boubou niang","","abdoulayeboubouniang","ACTIVE"],["21820","ahmed.lefghir@kinross.com","Ahmed","Lefghir","","ahmed.lefghir","DISABLED"],["22195","elysalem.haibe@kinross.com","ElySalem","Haibe","","elysalem","ACTIVE"],["22196","djibi.sow@kinross.com","Djibi","Sow","","djibi.sow","ACTIVE"],["22410","rustam.muzafarov@kinross.com","Rustam","Muzafarov","","rustam.muzafarov","ACTIVE"],["22438","zeinabou.breihmatt@kinross.com","Zeinabou","Breihmatt","","zeinabou.breihmatt","DISABLED"],["22448","el.bououbeid@kinross.com","El Bou","Oubeid","","el.bououbeid","ACTIVE"],["22456","amadou.sao@kinross.com","Amadou.Sao","Sao","","amadou.sao","ACTIVE"],["22458","dowfa.haidara@kinross.com","Dowfa","Haidara","","dowfa.haidara","DISABLED"],["22459","mohamedou.diagana@kinross.com","Mohamedou","Diagana","","mohamedou.diagana","DISABLED"],["22460","abdellahi.ahmedzeine@kinross.com","abdellahi","ahmedzeine","","abdellahi.ahmedzeine","ACTIVE"],["22461","alioune.laminembodj@kinross.com","alioune","lamine mbodj","","alioune.laminembodj","ACTIVE"],["22464","mohamed.safra@kinross.com","mohamed","safra","","mohamed.safra","ACTIVE"],["28516","seyni.ducros@kinross.com","Seyni","Ducros","Seyni","seyni.ducros","ACTIVE"],["28557","boubou.sow@kinross.com","Boubou","Sow","","boubou.sow","ACTIVE"],["28590","ossou.stephane@cis-integratedservices.com","Ossou","Stephane","","ossou.stephanem","ACTIVE"],["28591","daouda.diallo@cis-integratedservices.com","Daouda","Diallo CNA","","daouda.diallo","ACTIVE"],["28593","abdulsalam.alrawafi@cis-catering.com","Abdulsalam","Alrawafi CNA","","abdulsalam.alrawafi","ACTIVE"],["28603","yahya.ngaide@kinross.com","Yahya","Ngaide","","yahya.ngaide","ACTIVE"],["28604","ba.harouna@kinross.com","Harouna","Ba","","ba.harouna","ACTIVE"],["28610","mamoun.ahmed@kinross.com","Ahmed","Mamoun","","mamoun.ahmed","ACTIVE"],["28754","leghniya.moulay@seaengineering.mr","Leghniya","moulay","","leghniya.moulay","ACTIVE"],["28842","cheikh.elkhadar@kinross.com","Cheikh","Elkhadar","","cheikh.elkhadar","ACTIVE"],["28889","debamoctar.ely@kinross.com","Deba","Moctar","","debamoctarely","ACTIVE"],["28973","rabia.ghaly@kinross.com","Rabia","Ghaly","","rabia.ghaly","ACTIVE"],["29034","selmena.alioune@kinross.com","Selmena","Alioune","","selmena.alioune","ACTIVE"],["29059","mohamed.jedy@wartsila.com","Wartsila","Management","","management.wartsila","ACTIVE"],["29077","slama.lafdhal@kinross.com","Slama","Lafdhal","","slama.lafdhal","ACTIVE"],["29102","thieye.fallymassamba@kinross.com","FallyMassamba","Thieye","","thieye.fallymassamba","ACTIVE"],["29103","donaldkofi.boakye@kinross.com","Donald","Kofi Eximo","","donaldkofi.boakye","ACTIVE"],["29128","abdesslam.yalisen@kinross.com","Abdesslam","YaliSen","","abdesslam.yalisen","ACTIVE"],["29171","sidi.ahmedou@kinross.com","Ahmedou","Sidi","","sidi.ahmedou","ACTIVE"],["29211","moulayeahmed.mbareck@kinross.com","moulayeahmed","mbareck","","moulayeahmed.mbareck","ACTIVE"],["29229","mohamed.ahmeddarja@kinross.com","Mohamed","Ahmed Darja","","mohamed.ahmeddarja","ACTIVE"],["29295","ectp.hse@gmail.com","HSE","ECTP","","ectp.hse","ACTIVE"],["29362","safety@betei-engineering.com","HSE","Betei","","safetybetei","ACTIVE"],["29363","amy.hmeida@kinross.com","Amy","Hmeida","","amy.hmeida","ACTIVE"],["29364","alimam@kinross.com","Abdellahi","Limam","","alimam","ACTIVE"],["29396","babe.mohamedsidi@kinross.com","Babe","MohamedSidi","","babe.mohamedsidi","ACTIVE"],["29517","mohamed.hemed@kinross.com","Mohamed","Hemed","","mohamed.hemed","ACTIVE"],["29523","alpha.sy@kinross.com","Alpha","Sy","","alpha.sy","ACTIVE"],["29524","mohamedabdallahi.hacen@kinross.com","mohamed abdallahi","hacen","","mohamedabdallahi.hacen","ACTIVE"],["29528","abdellahi.minaya@kinross.com","Abdellahi","Minaya","","abdellahi.minaya","ACTIVE"],["29574","chighaly.mohamed@kinross.com","Chighaly","Mohamed","","chighaly.mohamedd","ACTIVE"],["29583","ahmedvall.khlil@kinross.com","Ahmedvall","Khlil","","ahmedvall.khlil","ACTIVE"],["29643","mohamed.karim@cis-integratedservices.com","Mohamed","Karim","","mohamed.karim","ACTIVE"],["29721","damian.brice-houseman@kinross.com","Damian","Brice-houseman","Damian","damian.brice-houseman","ACTIVE"],["29860","yero.dia@kinross.com","Yero","Dia","","yero.dia","ACTIVE"],["29956","mohamedmahmoud.ouldmohamedsalem@kinross.com","MohamedMahmoud","MohamedSalem","","mohamedmahmoud.ouldmohamedsalem","ACTIVE"],["29968","mamadou.aliounesall@kinross.com","Mamadou","AliouneSall","","mamadou.aliounesall","ACTIVE"],["30213","ibrahima.sylla@kinross.com","ibrahima","sylla","","ibrahima.sylla","ACTIVE"],["30262","site.manager@msp.mr","MSP","MSP","","msp.mr","ACTIVE"],["30342","habib.lemana@kinross.com","Habib","Lemana","","habib.lemana","ACTIVE"],["30508","mohamedkhouna.chedad@kinross.com","Khouna","Mohamed Khouna","","mohamedkhouna","ACTIVE"],["30603","alioun.coulibaly@kinross.com","Alioun","Coulibaly","","alioun.coulibaly","ACTIVE"],["30604","abderahmanesidi.mohamed@kinross.com","Abderahmane","Sidi Mohamed","","abderahmanesidi.mohamed","ACTIVE"],["30606","sidimohamed.sidimohamed@kinross.com","Sidi Mohamed","Sidi Mohamed","","sidimohamed.sidimohamed","ACTIVE"],["30608","hamoud.maouloud@kinross.com","Hamoud","Maouloud","","hamoud.maouloud","ACTIVE"],["30613","mohamedhorma.elkhou@kinross.com","Mohamed","Elkhou","","mohamedhorma.elkhou","ACTIVE"],["30614","yacoub.varajou@kinross.com","Yacoub","Varajou","","yacoub.varajou","ACTIVE"],["30709","dieng.harouna@kinross.com","Dieng","Harouna","","dieng.harouna","ACTIVE"],["30723","mohamedaly.abdelkader@kinross.com","Mohamed Aly","Abdelkader","","mohamedaly.abdelkader","ACTIVE"],["30828","cheikhtourad.ahmedsidi@kinross.com","Cheikh Tourad","AhmedSidi","","cheikhtourad.ahmedsidi","ACTIVE"],["30992","elhacen.alaly@kinross.com","elhacen","alaly","","elhacen.alaly","ACTIVE"],["31021","bounena.cheikhmohamedfadel@kinross.com","Bounena","CheikhMohamedFadel","","bounena.cheikhmohamedfadel","ACTIVE"],["31128","adama.kone@kinross.com","Adama","Kone","","adama.kone","ACTIVE"],["31129","elghassem.gaouad@kinross.com","Elghassem","Gaouad","Gaouad","elghassem.gaouad","ACTIVE"],["31130","moustapha.mohamed@kinross.com","Moustapha","Mohamed","","moustapha.mohamed","ACTIVE"],["31149","mohamed.mahmoudsneiba@kinross.com","Mohamed Mahmoud","Sneiba","","mohamed.mahmoudsneiba","ACTIVE"],["31347","elkoutoub.ouldahmedmohamed@kinross.com","ElKoutoub","OuldAhmedMohamed","","elkoutoub.ouldahmedmohamed","ACTIVE"],["31376","mohamedlemine.boutou@kinross.com","mohamedlemine","boutou","","mohamedlemine.boutou","ACTIVE"],["31377","mamadou.sy@kinross.com","mamadou","sy","","mamadou.sy","ACTIVE"],["31378","syamadou.tahirou@kinross.com","sy amadou","tahirou","","syamadou.tahirou","ACTIVE"],["31466","brahimahmed.heibatt@kinross.com","Brahim","Ahmed Heibatt","","brahimahmed.heibatt","ACTIVE"],["31468","dialagui.lomamadou@kinross.com","Dialagui","LoMamadou","","dialagui.lomamadou","ACTIVE"],["31590","mohamed.didi@kinross.com","Mohamed","Didi","","mohamed.didi","ACTIVE"],["31593","abdellahi.senni@kinross.com","Abdellahi","Senni","","abdellahi.senni","ACTIVE"],["31603","kombossemamadi.diawara@kinross.com","Kombosse","Diawara","","kombossemamadi.diawara","ACTIVE"],["31899","amadou.ba@kinross.com","Amadou","Ba","","amadou.ba","ACTIVE"],["31910","abdoulaziz.mbodj@kinross.com","AbdoulAziz","Mbodj","","abdoulaziz.mbodj","ACTIVE"],["32389","baba.herim@kinross.com","Baba","Herim","","baba.herim","ACTIVE"],["32458","oumar.ahmedsalem@kinross.com","oumar","ahmedsalem","","oumar.ahmedsalem","ACTIVE"],["32530","mamadou.toumbou@kinross.com","Mamadou","Toumbou","","mamadou.toumbou","ACTIVE"],["32804","mohameden.toff@kinross.com","mohameden","toff","","mohameden.toff","ACTIVE"],["32968","mabreihmatt@kinross.com","Mariem","Breihmatt","","mabreihmatt","ACTIVE"],["33013","meimouna.yacoubi@kinross.com","Meimouna","Yacoubi","","meimouna.yacoubi","ACTIVE"],["33017","baham.mohamedlaghdaf@kinross.com","Baham","Mohamed Laghdaf","","baham.mohamedlaghdaf","ACTIVE"],["33051","yacoub.salem@kinross.com","Yacoub","Salem","","yacoub.salem","ACTIVE"],["33137","ndey.dahi@kinross.com","ndey","dahi","","ndey.dahi","ACTIVE"],["33160","abdellahi.souedatt@kinross.com","Abdellahi","souedatt","","abdellahi.souedatt","ACTIVE"],["33170","bmedsalem@bradken.com","Mohamed","salem","","bradken","ACTIVE"],["33220","asidbrahim@kinross.com","Abdellahi","Sid Brahim","","asidbrahim","ACTIVE"],["33255","yero.thiam@kinross.com","Yero","Thiam","","yero.thiam","ACTIVE"],["33311","shepherd.katena@kinross.com","Shepherd","katena","","shepherd.katena","ACTIVE"],["33645","mohamed.elbouelmamoune@kinross.com","Mohamed","ElbouElMamoune","","mohamed.elbouelmamoune","ACTIVE"],["33731","djibril.aynina@kinross.com","Djibril","Aynina","","djibril.aynina","ACTIVE"],["33803","selame.talhate@kinross.com","Selame","Talhate","","selame.talhate","ACTIVE"],["33854","mohamedlemine.youssef@kinross.com","Med Lemine","Youssef","","mohamedlemine.youssef","ACTIVE"],["33869","houraye.n'diaye@kinross.com","Houraye","N'Diaye","","houraye.ndiaye","ACTIVE"],["33871","zekeriya.mohamedebatt@kinross.com","Zekeriya","Ebatt","","zekeriya.mohamedebatt","ACTIVE"],["33943","malick.ndiath@kinross.com","Malick","Ndiath","","malick.ndiath","ACTIVE"],["33952","amadou.lam@kinross.com","Amadou","Lam","","amadou.lam","ACTIVE"],["34005","cheikhtidjane.sy@kinross.com","Cheikh Tidjane","Sy","","cheikhtidjane.sy","ACTIVE"],["34006","aissata.ba@kinross.com","Aissata","Ba","","aissata.ba","ACTIVE"],["34113","chrif.chrif@kinross.com","Chrif","Chrif","Chrif","chrif","ACTIVE"],["34594","abdelaziz.talla@kinross.com","Talla","Talla","Abdelaziz","tabdelaziz","ACTIVE"],["34623","amine.mbeirick@kinross.com","Amine","Mbeirick","","amine.mbeirick","ACTIVE"],["34633","sidi.elbechir@msalabs.com","sidi","elbechir MSA labs","","sidi.elbechir","ACTIVE"],["34781","hamdi.ahmed@kinross.com","Hamdi","Ahmed","","hamdi.ahmed","ACTIVE"],["34818","hasni.hjour@kinross.com","Hasni","Hjour","","hasni.hjour","ACTIVE"],["34921","mohamedabderrahmane.dembasall@kinross.com","mohamedabderrahmane","dembasall","","mohamedabderrahmane.dembasall","ACTIVE"],["35100","isaac.crankson@lamas-group.com","Isaac","Crankson","","isaac.crankson","ACTIVE"],["35120","samba.alydiorbo@kinross.com","samba","aly diorbo","","samba.alydiorbo","ACTIVE"],["35147","alioune.moussa@kinross.com","Alioune","Moussa","","alioune.moussa","ACTIVE"],["35170","bongani@localflexibles.com","bongani","localflexibles","","bongani.localflexibles","ACTIVE"],["35236","abdellahi.elbambary@kinross.com","Abdellahi","ElBambary","","abdellahi.elbambary","ACTIVE"],["35248","sidimohamed.mheimidi@kinross.com","SidiMohamed","MHeimidi","","sidimohamed.mheimidi","ACTIVE"],["35329","mor.fall@lamas-group.com","Mor","Fall","","mor.fall","ACTIVE"],["35330","mohamed.saadna-idoumou@lamas-group.com","Mohamed","Saadna","Idoumou","mohamed.saadna-idoumou","ACTIVE"],["35331","ycoub.el-moctar@lamas-group.com","Ycoub","El-Moctar","","ycoub.el-moctar","ACTIVE"],["35332","malick.fall@lamas-group.com","Malick","Fall","","malick.fall","ACTIVE"],["35341","mohamed.mohamedlemine@kinross.com","Mohamed","MohamedLemine","","mohamed.mohamedlemine","ACTIVE"],["35354","mohamedsalem.soule@kinross.com","MohamedSalem","Soule","","mohamedsalem.soule","ACTIVE"],["35538","sidi.zein@kinross.com","Sidi Mohamed","Abeid","","sidi.zein","ACTIVE"],["35558","idrissa.abass@orica.com","Idrissa","Abass","","idrissa.abass","ACTIVE"],["35655","ahmed.khlil@kinross.com","Ahmed","KhLil","","ahmed.khlil","ACTIVE"],["35721","abdelkader.saidy@worldservicemauritania.mr","Abdelkader","Saidy","","abdelkader.saidy","ACTIVE"],["35871","ismail.makram@kinross.com","Ismail","Makram","","ismail.makram","ACTIVE"],["35872","zoubeir.chaabani@kinross.com","Zoubeir","Chaabani","","zoubeir.chaabani","ACTIVE"],["35873","ridha.kardous@kinross.com","Ridha","Kardous","","ridha.kardous","ACTIVE"],["35924","thiernoamadou.thiam@kinross.com","Thierno","Thiam","","thiernoamadou.thiam","ACTIVE"],["35925","lefghir.mohamedsalem@kinross.com","Lefghir","MohamedSalem","","lefghir.mohamedsalem","ACTIVE"],["35946","rajil.meneya@kinross.com","Rajil","Meneya","","rajil.meneya","ACTIVE"],["35974","kenneth.akahoho@orica.com","Kenneth","Akahoho","","k.akahoho","ACTIVE"],["36249","yahyababa14@yahoo.fr","EMHAN","HSE","","yahyababa","ACTIVE"],["36333","operations@mli.mr","MLI","HSE","","operations","ACTIVE"],["22465","mohamedyahya.elbar@kinross.com","Mohamed Yahya","Elbar","","mohamedyahya.elbar","ACTIVE"],["22467","sidya.ahmedsalem@kinross.com","sidya","ahmedsalem","","sidya.ahmedsalem","ACTIVE"],["22468","amadou.ba2@kinross.com","Amadou","Ba","","amadou.ba2","ACTIVE"],["22469","djigo.cheikhabdoulaye@kinross.com","djigo","cheikhabdoulaye","","djigo.cheikhabdoulaye","DISABLED"],["22470","brahim.cheikhahmed@kinross.com","brahim","cheikhahmed","","brahim.cheikhahmed","ACTIVE"],["22472","isselmou.eghlmbitt@kinross.com","isselmou","eghlmbitt","Isselmou","isselmou.eghlmbitt","ACTIVE"],["22476","abdellahi.soueilem@kinross.com","abdellahi","soueilem","","abdellahi.soueilem","ACTIVE"],["22477","ahmed.ahmedouvall@kinross.com","ahmed","ahmedouvall","","ahmed.ahmedouvall","ACTIVE"],["22479","sow.alioune@kinross.com","alioune","sow","","sow.alioune","ACTIVE"],["22480","brahimmohamed.babou@kinross.com","brahim mohamed","babou","","brahimmohamed.babou","ACTIVE"],["22481","cheikh.ba@kinross.com","cheikh","Ba","","cheikh.ba","ACTIVE"],["22483","ramadan.demba@kinross.com","ramadan","demba","","ramadan.demba","ACTIVE"],["22484","djibrilwade.ba@kinross.com","djibrilwade","ba","","djibrilwade.ba","ACTIVE"],["22486","ould.ehelsidibrahim@kinross.com","ould","ehelsidibrahim","","ould.ehelsidibrahim","ACTIVE"],["22487","elemine.sidibe@kinross.com","elemine","sidibe","","elemine.sidibe","ACTIVE"],["22488","ely.cheikhmoussa@kinross.com","ely","cheikhmoussa","","ely.cheikhmoussa","ACTIVE"],["22490","diop.ismail@kinross.com","ismail","diop","","diop.ismail","ACTIVE"],["22494","mamadou.khalidoudiop@kinross.com","mamadou","khalidoudiop","","mamadou.khalidoudiop","ACTIVE"],["22495","mariemsehla.cheikhsaadbouh@kinross.com","mariemsehla","cheikhsaadbouh","","mariemsehla.cheikhsaadbouh","ACTIVE"],["22497","mohamedabdellahi.oudaa@kinross.com","Mohamed Abdellahi","Oudaa","","mohamedabdellahi.oudaa","ACTIVE"],["22498","mohamed.ahmed@kinross.com","mohamed","ahmed","","mohamed.ahmed","ACTIVE"],["22501","moussa.souleymanesy@kinross.com","moussa","souleymanesy","","moussa.souleymanesy","ACTIVE"],["22503","sambamalick.ba@kinross.com","sambamalick","ba","","sambamalick.ba","ACTIVE"],["22507","tahirouamadou.dia@kinross.com","tahirouamadou","dia","","tahirouamadou.dia","ACTIVE"],["22511","didi.selame@kinross.com","didi","selame","","didi.selame","ACTIVE"],["22517","hse@rigamauritanie.com","HSE","Riga Mauritanie","","riga.mauritanie","ACTIVE"],["22519","meriam.grosy@cis-integratedservices.com","meriam grosy","CNA","","hse.cna","DISABLED"],["22537","ecoba.safetyadvisor@gmail.com","HSE","ECOBA","","ecoba.safetyadvisor","ACTIVE"],["22554","sospeter.lugembe@kinross.com","Sospeter","Lugembe Eximo","","sospeter.lugembe","ACTIVE"],["22556","magma_hse@magma-groupe.com","HSE","Magma","","hse.magma","ACTIVE"],["22557","b.meyzizi@mauricarb.com","HSE","Mauricarb","","hse.mauricarb","ACTIVE"],["22558","medchalla.mepsi@gmail.com","HSE","Mepsi","","hse.mepsi","ACTIVE"],["22559","msabd.safety@outlook.com","HSE","MSABD","","hse.msabd","ACTIVE"],["22560","mts@iauditor.com","HSE","MTS","","hse.mts","ACTIVE"],["22561","optorg@iauditor.com","HSE","Optorg","","hse.optorg","ACTIVE"],["22565","safety.supervisor@rim-metalinox.com","rim-metalinox","rim-metalinox","","hse.rim-metalinox","ACTIVE"],["22566","site.safety@seaengineering.mr","HSE","Sea Engineering","","hse.seaengineering","ACTIVE"],["22570","msa.lab@iauditor.com","HSE","MSA.LAB","","msa.lab","ACTIVE"],["22571","smtasiast@msp.mr","MSP","MSP","","hse.msp","DISABLED"],["22582","homologue.bacem.kader@gmail.com","Bacem","Bacem","","homologue.bacem","ACTIVE"],["24529","abou.elhajngaide@kinross.com","abou","elhajngaide","","abou.elhajngaide","ACTIVE"],["24530","ahmed.hmeida@kinross.com","Ahmed","Hmeida","","ahmed.hmeida","ACTIVE"],["24531","el.moulayeely@kinross.com","moulaye","Ely","","el.moulayeely","ACTIVE"],["24539","abdelkader.kane@kinross.com","AbdelKader","Kane","","abdelkader.kane","ACTIVE"],["24559","anna.salioudiouf@kinross.com","Saliou","Diouf","","anna","ACTIVE"],["24623","mohamed.abdelkader@kinross.com","Mohamed","AbdelKader","","mohamed.abdelkader","ACTIVE"],["24635","aboubacarsamba.dioum@kinross.com","Aboubacar","Dioum","","aboubacarsamba.dioum","ACTIVE"],["24636","mohamed.elkhaire@kinross.com","mohamed","Elkhaire","","mohamed.elkhaire","ACTIVE"],["24640","ndiouck.ishagh@kinross.com","Ndiouck","Ishagh","","ndiouck.ishagh","ACTIVE"],["24643","abdoul.sambolyba@kinross.com","Abdoul","Ba","","abdoul.sambolyba","ACTIVE"],["24652","brahimghaly.henane@kinross.com","brahimghaly","henane","","brahimghaly.henane","ACTIVE"],["24653","brahimghaly.elbechir@kinross.com","brahimghaly","elbechir","","brahimghaly.elbechir","ACTIVE"],["24654","mohamedahmed.bazeid@kinross.com","Mohamed Ahmed","Bazeid","","mohamedahmed.bazeid","ACTIVE"],["24655","elbane.moctar@kinross.com","elbane","moctar","","elbane.moctar","ACTIVE"],["24656","mohamedlemine.dick@kinross.com","mohamedlemine","dick","","mohamedlemine.dick","ACTIVE"],["24657","eouldyarba@kinross.com","eouldyarba","eouldyarba","","eouldyarba","ACTIVE"],["24658","mhamed.chein@kinross.com","mhamed","chein","","mhamed.chein","ACTIVE"],["24659","jemal.merzoug@kinross.com","jemal","merzoug","","jemal.merzoug","ACTIVE"],["24682","boubacar.keita@kinross.com","Boubacar","Keita","","boubacar.keita","ACTIVE"],["24684","jamal.daouda@kinross.com","Jamal","Daouda","","jamal.daouda","ACTIVE"],["24687","gallo.diallo@kinross.com","Gallo","Diallo","","gallo.diallo","ACTIVE"],["24692","mohamed.yeslem@kinross.com","Mohamed","Yeslem","","myeslem","ACTIVE"],["24704","ibrahimasamba.anne@kinross.com","Ibrahima","Anne","","ibrahimasamba.anne","ACTIVE"],["24783","hacen.moussadiallo@kinross.com","Hacen","Diallo","","hacendiallo","ACTIVE"],["24784","mohamedou.sidimohamed@kinross.com","Mohamedou","Sidi Mohamed","","sidimohamed.mohamedou","ACTIVE"],["24787","abdoulalassane.sy@kinross.com","Abdoul","Alassane Sy","","abdoul.sy","ACTIVE"],["24788","yayahammady.ba@kinross.com","YayaHammady","Ba","","yaya.hamnady","ACTIVE"],["24854","cheikh.keletiguidiakite@kinross.com","cheikh keletigui","Diakite","","cheikh.keletigui","ACTIVE"],["24855","madiop.diop@kinross.com","Madiop","Diop","","madiop.diop","ACTIVE"],["24858","eby.saleh@kinross.com","eby","saleh","","eby.saleh","ACTIVE"],["24907","joseph.kemp@kinross.com","Joseph","Kemp","","joseph.kemp","ACTIVE"],["25005","cheikh.mohamed@kinross.com","Cheikh","Mohamed","","cheikh.mohamed","ACTIVE"],["25007","mohamedou.mohamedabdellahi@kinross.com","Mohamedou","MohamedAbdellah","","mohamedou.mohamedabdellahi","ACTIVE"],["25008","ahmed.mohamedlemine@kinross.com","Ahmed","Mohamed Lemine","","ahmed.mohamedlemine","ACTIVE"],["25010","sidi.ouldbrahim@kinross.com","sidi","ould brahim","","sidi.ouldbrahim","ACTIVE"],["25170","dahi.abdellahi@kinross.com","Dahi","Abdellahi","","dabdellahi","ACTIVE"],["25316","waguediarra.diango@kinross.com","wague","diarra","","waguediarra","ACTIVE"],["25697","ely.bougleida@kinross.com","ely","bougleida","","ely.bougleida","ACTIVE"],["25820","babacar.sow@kinross.com","babacar","sow","","babacar.sow","ACTIVE"],["25891","ahmedoumohamdou.elkhehle@kinross.com","Ahmedou","Mohamdou Elkhehle","","ahmedoumohamdou.elkhehle","ACTIVE"],["25935","djibril.salifcisse@kinross.com","djibril","salif cisse","","djibril.salifcisse","ACTIVE"],["25936","moctarsalem.ouldlab@kinross.com","Moctar Salem","Lab","","moctarsalem.ouldlab","ACTIVE"],["25983","mohamedou.mohamedmahmoud@kinross.com","mohamedou","mohamed mahmoud","","mohamedou.mohamedmahmoud","ACTIVE"],["25991","cheikhnaji.henoun@kinross.com","cheikhnaji","henoun","","cheikhnaji.henoun","ACTIVE"],["25992","khaled.hadwani@kinross.com","khaled","hadwani","","khaled.hadwani","ACTIVE"],["25993","brahimahmed.ndiak@kinross.com","BrahimAhmed","Ndiak","","brahimahmed.ndiak","ACTIVE"],["26678","ainina.elmeki@kinross.com","Ainina","ElMeki","","ainina.elmeki","ACTIVE"],["26965","mohamed.ahmedelhadi@kinross.com","Mo","Ahmed Elhadi","Elhadi","mahmedelhadi","ACTIVE"],["27080","hseofficer2@miningworks-mr.com","Ronald Mwamba","MTS","","hseofficer2","ACTIVE"],["27081","hseofficer3@miningworks-mr.com","Collins Kolombeki","MTS","","hseofficer3","DISABLED"],["27086","jiyid.mohamedahmed@kinross.com","Jiyid","Mohamed Ahmed","","jiyid.mohamedahmed","ACTIVE"],["27161","ehbibi.badilly@kinross.com","Ehbibi","Badilly","","ehbibi.badilly","ACTIVE"],["27182","khaled.barhoumi@kinross.com","Khaled","Barhoumi","","khaled.barhoumi","ACTIVE"],["27281","aboubeckry.sy@kinross.com","Aboubeckry","Sy","","aboubeckry.sy","ACTIVE"],["27282","brahim.dieng@kinross.com","Brahim","Dieng","","brahim.dieng","ACTIVE"],["27284","oumar.hamaththiam@kinross.com","Oumar","Thiam","","oumar.hamaththiam","ACTIVE"],["27286","saidou.ndongo@kinross.com","Saidou","NDongo","","saidou.ndongo","ACTIVE"],["27298","alioune.moussaeid@kinross.com","Alioune","Moussa Eid","","alioune.moussaeid","ACTIVE"],["27313","abderrahmane.sarr@kinross.com","Abderrahmane","Sarr","","abderrahmane.sarr","ACTIVE"],["27413","alioune.teyeb@kinross.com","Alioune","Teyeb","","alioune.teyeb","ACTIVE"],["27707","medabdallahi.oumar@kinross.com","MedAbdallahi","Oumar","","medabdallahi.oumar","ACTIVE"],["27708","mawa.elaghib@kinross.com","Mawa","ElAghib","","mawa.elaghib","ACTIVE"],["27709","damemoctar.dieng@kinross.com","DameMoctar","Dieng","","damemoctar.dieng","ACTIVE"],["27710","ely.cheikhmohamed@kinross.com","Ely Cheikh","Mohamed","","ely.cheikhmohamed","ACTIVE"],["27718","sidimohamed.baha@kinross.com","SidiMohamed","Baha","","sidimohamed.baha","ACTIVE"],["27719","abdi.argab@kinross.com","Abdi","Argab","","abdi.argab","ACTIVE"],["27818","ibrahima.n'gaide@kinross.com","Ibrahima","N'Gaide","","ngaide","ACTIVE"],["27849","mohamedensalem.bedy@kinross.com","Mohamed Salem","Bedy","","m.bedy","ACTIVE"],["27870","cheikhsaadbouh.bah@kinross.com","CheikhSaadBouh","Bah","","cheikhsaadbouh.bah","ACTIVE"],["27882","sidibrahim.hse@lamas-group.com","Sidibrahim","HSE LAMAS","","sidibrahim.hse","ACTIVE"],["27964","hse.bistp@gmail.com","HSE","BISTP","","hse.bistp","ACTIVE"],["28052","penda.mbodj@orica.com","Penda","Mbodj","","penda.mbodj","ACTIVE"],["28203","ahmed.sidiahmed@kinross.com","Ahmed","Sidi Ahmed","Sidi Ahmed","ahmed.ahmed","ACTIVE"],["28220","cherif.ahmedichemkhou@kinross.com","Cherif","Ahmed Ichemkhou","","cherif.ahmedichemkhou","ACTIVE"],["28229","abdoulaye.sy@kinross.com","Abdoulaye","Sy","","abdoulaye.sy","ACTIVE"],["28231","cheikhna.ahmedtaleb@kinross.com","Cheikhna","Ahmed Taleb","","cheikhna.ahmedtaleb","ACTIVE"],["28233","elghassem.kneita@kinross.com","ElGhassem","Kneita","","elghassem.kneita","ACTIVE"],["28234","ndiaye.amadou@kinross.com","Ndiaye","Amadou","","ndiaye.amadou","ACTIVE"],["28318","woppa.diop@kinross.com","Woppa","Diop","","woppa.diop","ACTIVE"],["28380","mohamedsalem.mohamedkarachi@kinross.com","mohamedsalem","mohamedkarachi","","karachi","ACTIVE"],["28381","abdouali.hmeida@kinross.com","Abdou","Hmeida","","abdouali.hmeida","ACTIVE"],["28497","dieng.souleymaneamadou@kinross.com","Souleymane","Dieng","","dieng.souleymaneaamadou","ACTIVE"]];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+const tokens = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/[^a-z0-9]+/).filter(Boolean);
+const store = {
+  get(k){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),2200); }
+
+/* ---------- State ---------- */
+let team = store.get("ccsi.team") || {rows: DEFAULT_TEAM, source: "Built-in list"};
+let manual = store.get("ccsi.manualDept") || {};      // uuid or "n:"+normName -> department
+let users = store.get("ccsi.users") || {rows: DEFAULT_USERS, source: "Built-in list"};
+let namePick = store.get("ccsi.namePick") || {};     // normName -> uuid (chosen for duplicate names)
+let fidMap = store.get("ccsi.fidMap") || {};         // report Forwood ID -> uuid (learned)
+let report = null;   // {headers:[], rows:[[]], name}
+let map = {};        // field -> column index
+let sort = {key:null, dir:1};
+
+/* ---------- Department lookup ---------- */
+let deptIndex = new Map(), tokenIndex = [], owners = {};
+function buildDeptIndex(){
+  deptIndex = new Map(); tokenIndex = []; owners = {};
+  const merged = [...team.rows, ...EXTRA_TEAM.filter(x=>!team.rows.some(r=>norm(r[0])===norm(x[0])))];
+  merged.forEach(([m,d,o,s])=>{
+    if(!m || !d) return;
+    const k = norm(m);
+    if(!deptIndex.has(k)) deptIndex.set(k, {name:m, depts:[]});
+    const e = deptIndex.get(k);
+    if(!e.depts.includes(d)) e.depts.push(d);
+    if(o) owners[d] = o;
+  });
+  deptIndex.forEach((v,k)=>tokenIndex.push({k, t: tokens(v.name)}));
+  $("#teamStatus").textContent = `${deptIndex.size} people in ${new Set(team.rows.map(r=>r[1]).filter(Boolean)).size} departments (${team.source})`;
+}
+const UNASSIGNED = "Not in department list";
+/* Department list lookup by name (used for a directory user's names, or a verifier not in the directory) */
+function deptByName(name){
+  const k = norm(name);
+  if(deptIndex.has(k)) return deptIndex.get(k).depts;
+  const tk = tokens(name), joined = tk.join("");
+  const hits = tokenIndex.filter(e=>{ const ej = e.t.join(""); return tk.length && e.t.length && (tk.every(t=>ej.includes(t)) || e.t.every(t=>joined.includes(t))); });
+  return hits.length === 1 ? deptIndex.get(hits[0].k).depts : null;
+}
+
+/* ---------- Forwood user directory (identity = forwoodUuid, shown by email) ---------- */
+let dir = new Map(), nameIdx = new Map(), userIdx = new Map();
+function userNames(u){
+  const n = [`${u.first} ${u.last}`, u.pref ? `${u.pref} ${u.last}` : ""];
+  return [...new Set(n.map(norm).filter(Boolean))];
+}
+function buildDirectory(){
+  dir = new Map(); nameIdx = new Map(); userIdx = new Map();
+  users.rows.forEach(([uuid,email,first,last,pref,username,status])=>{
+    if(!uuid) return;
+    const u = {uuid,email:String(email||""),first:String(first||""),last:String(last||""),pref:String(pref||""),username:String(username||""),status:String(status||"")};
+    u.display = `${u.first} ${u.last}`.trim();
+    dir.set(uuid,u);
+    userNames(u).forEach(k=>{ if(!nameIdx.has(k)) nameIdx.set(k,[]); nameIdx.get(k).push(uuid); });
+    const uk = norm(u.username); if(uk){ if(!userIdx.has(uk)) userIdx.set(uk,[]); userIdx.get(uk).push(uuid); }
+  });
+  const dupNames = [...new Set([...dir.values()].map(u=>norm(u.display)))].filter(k=>[...dir.values()].filter(u=>norm(u.display)===k).length>1);
+  $("#usersStatus").textContent = `${dir.size} accounts · ${dupNames.length} shared names told apart by email (${users.source})`;
+}
+function userDepts(uuid){
+  const u = dir.get(uuid); if(!u) return null;
+  for(const n of [u.display, u.pref ? `${u.pref} ${u.last}` : "", u.username.replace(/[._-]+/g," ")]){
+    if(!n) continue; const d = deptByName(n); if(d) return {depts:d};
+  }
+  return null;
+}
+/* Resolve one verifier name from the report to a person.
+   Returns {key, uuid, name, email, dept, depts, amb:[uuids]} */
+const resolveCache = new Map();
+function resolve(name, fid){
+  const nk = norm(name), ck = nk+"|"+(fid||"");
+  if(resolveCache.has(ck)) return resolveCache.get(ck);
+  let cands = nameIdx.get(nk) || userIdx.get(nk) || [];
+  if(!cands.length){ // loose match: all tokens contained
+    const tk = tokens(name);
+    cands = [...dir.values()].filter(u=>userNames(u).some(k=>tk.length>1 && tk.every(t=>k.includes(t)))).map(u=>u.uuid);
+  }
+  if(cands.length>1){ const act = cands.filter(id=>dir.get(id).status.toUpperCase()==="ACTIVE"); if(act.length) cands = act; }
+  let uuid = null, amb = null;
+  if(cands.length===1) uuid = cands[0];
+  else if(cands.length>1){
+    if(namePick[nk] && cands.includes(namePick[nk])) uuid = namePick[nk];
+    else if(fid && fidMap[fid] && cands.includes(fidMap[fid])) uuid = fidMap[fid];
+    else amb = cands;
+  }
+  let res;
+  if(uuid){
+    if(fid && !fidMap[fid]){ fidMap[fid] = uuid; store.set("ccsi.fidMap", fidMap); }
+    const u = dir.get(uuid), d = userDepts(uuid);
+    res = {key:uuid, uuid, name, email:u.email, username:u.username, depts:d?d.depts:null, amb};
+  } else {
+    const d = deptByName(name);
+    res = {key:"n:"+nk, uuid:null, name, email:"", depts:d, amb};
+  }
+  const mo = manual[res.key];
+  if(mo && mo.dept){
+    res.depts = [mo.dept]; res.dept = mo.dept; res.manual = true;
+    if(mo.email) res.email = mo.email;
+  } else {
+    res.manual = false;
+    res.dept = res.amb ? "Needs account check" : (res.depts ? res.depts[0] : UNASSIGNED);
+  }
+  resolveCache.set(ck,res);
+  return res;
+}
+const inTeamList = p => !!(p && p.dept && p.dept!==UNASSIGNED && p.dept!=="Needs account check");
+function clearCaches(){ resolveCache.clear(); }
+
+/* ---------- File reading ---------- */
+function readFile(file){
+  return new Promise((res,rej)=>{
+    const fr = new FileReader();
+    fr.onload = e => {
+      try{
+        const wb = XLSX.read(new Uint8Array(e.target.result), {type:"array"});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        res(XLSX.utils.sheet_to_json(ws, {header:1, defval:"", raw:true}));
+      }catch(err){ rej(err); }
+    };
+    fr.onerror = () => rej(fr.error);
+    fr.readAsArrayBuffer(file);
+  });
+}
+function findHeaderRow(aoa, re){
+  for(let i=0;i<Math.min(aoa.length,25);i++) if(aoa[i].some(c=>re.test(String(c).trim()))) return i;
+  return -1;
+}
+const FIELDS = [
+  ["id","Verification ID",[/^verification id$/i,/verification/i]],
+  ["risk","Critical risk",[/^critical risk$/i,/critical risk/i]],
+  ["task","Work Area",[/^work area$/i,/^task$/i,/work area/i]],
+  ["loc","Location",[/^site - level 2$/i,/^location$/i,/level 2/i]],
+  ["ver","Verifier",[/^verifier\(s\)$/i,/^verifiers?$/i,/verifier/i]],
+  ["compl","Compliant",[/^compliant$/i,/^compl/i]],
+  ["nonc","Non-compliant",[/^non-?compliant$/i,/non.?compl/i]],
+  ["na","N/A",[/^n\/?a$/i,/not applicable/i]],
+  ["com","Comments",[/^comments?$/i]],
+  ["cc","Critical control",[/^critical control/i]],
+  ["fid","Forwood ID (lead)",[/^forwood id$/i,/forwood id/i]],
+  ["date","Date created",[/^created/i,/date/i]]
+];
+function autoMap(headers){
+  const m = {};
+  FIELDS.forEach(([k,,res])=>{
+    let idx = -1;
+    for(const re of res){ idx = headers.findIndex((h,i)=>re.test(String(h).trim()) && !Object.values(m).includes(i)); if(idx>-1) break; }
+    m[k] = idx;
+  });
+  return m;
+}
+function renderMapControls(){
+  const box = $("#mapControls");
+  if(!report){ box.innerHTML = '<span class="note">Load a report to see its columns.</span>'; return; }
+  box.innerHTML = FIELDS.map(([k,label])=>`<label>${label}<select data-f="${k}"><option value="-1">(none)</option>${report.headers.map((h,i)=>`<option value="${i}" ${map[k]===i?"selected":""}>${esc(h||"Column "+(i+1))}</option>`).join("")}</select></label>`).join("");
+  box.querySelectorAll("select").forEach(s=>s.onchange=()=>{ map[s.dataset.f]=+s.value; store.set("ccsi.map."+report.sig, map); buildFilters(); render(); });
+}
+
+async function loadReport(file){
+  try{
+    const aoa = await readFile(file);
+    const h = findHeaderRow(aoa, /critical risk/i);
+    if(h<0) throw new Error("No “Critical Risk” column found. Check this is the verification-list export.");
+    const headers = aoa[h].map(c=>String(c).trim());
+    const rows = aoa.slice(h+1).filter(r=>r.some(c=>String(c).trim()!==""));
+    report = {headers, rows, name:file.name, sig: headers.join("|").slice(0,300)};
+    map = store.get("ccsi.map."+report.sig) || autoMap(headers);
+    $("#dropReport").classList.add("loaded");
+    $("#repStatus").textContent = `${file.name} · ${rows.length} rows`;
+    $("#fFrom").value = ""; $("#fTo").value = "";
+    clearCaches();
+    renderMapControls(); buildFilters(); render();
+  }catch(err){ toast(err.message || "Could not read that file."); console.error(err); }
+}
+async function loadTeam(file){
+  try{
+    const aoa = await readFile(file);
+    const h = findHeaderRow(aoa, /^(member|name|employee)/i);
+    if(h<0) throw new Error("No “Member” column found in the department list.");
+    const hd = aoa[h].map(c=>String(c).trim().toLowerCase());
+    const ci = re => hd.findIndex(x=>re.test(x));
+    const cm = ci(/^(member|name|employee)/), cd = ci(/^department$|dept/), co = ci(/owner|manager/), cs = ci(/site|country/);
+    if(cd<0) throw new Error("No “Department” column found in the department list.");
+    const rows = aoa.slice(h+1).filter(r=>String(r[cm]).trim()).map(r=>[String(r[cm]).trim(),String(r[cd]).trim(),co>-1?String(r[co]).trim():"",cs>-1?String(r[cs]).trim():""]);
+    team = {rows, source:file.name};
+    store.set("ccsi.team", team);
+    clearCaches(); buildDeptIndex(); buildFilters(); render();
+    toast("Department list updated");
+  }catch(err){ toast(err.message || "Could not read that file."); console.error(err); }
+}
+
+/* ---------- Action plan list ---------- */
+let actions = null;   // {rows:[{...}], name}
+async function loadActions(file){
+  try{
+    const aoa = await readFile(file);
+    const h = findHeaderRow(aoa, /^action plan id$/i);
+    if(h<0) throw new Error("No “Action Plan ID” column found. Check this is the action-plan-list export.");
+    const hd = aoa[h].map(c=>String(c).trim().toLowerCase());
+    const ci = (...names) => { for(const n of names){ const i = hd.indexOf(n); if(i>-1) return i; } return -1; };
+    const C = {
+      apid: ci("action plan id"), vid: ci("verification id"), action: ci("action"), finding: ci("comment","finding"),
+      resp: ci("responsible person"), status: ci("action plan status","status"), risk: ci("critical risk"), cc: ci("critical control"),
+      created: ci("created by"), updatedBy: ci("last updated by"), start: ci("start date"), end: ci("end date"),
+      loc: ci("site - level 2"), overdue: ci("overdue")
+    };
+    const g = (r,k) => C[k]>-1 ? String(r[C[k]] ?? "").trim() : "";
+    const rows = aoa.slice(h+1).filter(r=>g(r,"apid")||g(r,"action")).map(r=>({
+      apid:g(r,"apid"), vid:g(r,"vid"), action:g(r,"action"), finding:g(r,"finding"), resp:g(r,"resp"),
+      status:g(r,"status"), risk:g(r,"risk"), cc:g(r,"cc"), raisedFallback:g(r,"created")||g(r,"updatedBy"),
+      start:parseDate(C.start>-1?r[C.start]:""), end:g(r,"end"), endDate:parseDate(C.end>-1?r[C.end]:""), loc:g(r,"loc"), overdue:g(r,"overdue")
+    }));
+    actions = {rows, name:file.name};
+    $("#dropActions").classList.add("loaded");
+    $("#actStatus").textContent = `${file.name} · ${rows.length} actions`;
+    render();
+  }catch(err){ toast(err.message || "Could not read that file."); console.error(err); }
+}
+const isOpen = st => !/^(complete|completed|closed|done)$/i.test(st);
+/* Build the non-compliance action rows for the current filters.
+   Linked by Verification ID to the report; "Raised by" = the credited team-member verifier of that verification. */
+function actionRows(recs){
+  if(!report) return [];
+  const byVid = new Map();
+  recs.forEach(r=>{ if(!byVid.has(r.id)) byVid.set(r.id, r); });
+  const reportIds = new Set(report.rows.map(r=>String(cell(r,"id")).trim()));
+  const ccByVid = new Map();
+  report.rows.forEach(r=>{ const id=String(cell(r,"id")).trim(), c=String(cell(r,"cc")).trim(); if(c && !ccByVid.has(id)) ccByVid.set(id,c); });
+  const d = $("#fDept").value, rk = $("#fRisk").value, lc = $("#fLoc").value, q = $("#fText").value.trim().toLowerCase();
+  const manualFrom = $("#fFrom").value ? new Date($("#fFrom").value+"T00:00:00") : null;
+  const manualTo = $("#fTo").value ? new Date($("#fTo").value+"T23:59:59") : null;
+  // Scope actions to the actual date span of the verifications shown in the CRM details table above –
+  // not only a manually-set date filter, which the title's date range reflects even when nobody has
+  // touched the From/To pickers. A manual filter still narrows this further if it's tighter.
+  const recDates = recs.map(r=>r.date).filter(Boolean);
+  const dataFrom = recDates.length ? new Date(new Date(Math.min(...recDates)).setHours(0,0,0,0)) : null;
+  const dataTo = recDates.length ? new Date(new Date(Math.max(...recDates)).setHours(23,59,59,999)) : null;
+  const from = [manualFrom, dataFrom].filter(Boolean).sort((a,b)=>b-a)[0] || null;
+  const to = [manualTo, dataTo].filter(Boolean).sort((a,b)=>a-b)[0] || null;
+  const inRange = a => {
+    if(!from && !to) return true;
+    if(!a.start) return false;                              // no Start Date on file: can't confirm it's in range, so leave it out
+    if(from && a.start<from) return false;
+    if(to && a.start>to) return false;
+    return true;
+  };
+  const out = [];
+  const vidCount = new Map();     // verification ID -> number of real action-plan rows already shown for it
+  if(actions){
+    actions.rows.forEach(a=>{
+      if((from||to) && !inRange(a)) return;
+      let raised, control, linked = false;
+      if(reportIds.has(a.vid)){
+        const v = byVid.get(a.vid);
+        if(!v) return;                                   // verification filtered out, or no team member on it
+        linked = true;
+        raised = {p:v.p, others:v.people.filter(x=>x.key!==v.p.key).map(x=>x.name)};
+        control = a.cc || ccByVid.get(a.vid) || a.risk || v.risk;
+      } else {
+        // verification not in the loaded report: fall back to who created / last updated the action
+        const p = a.raisedFallback ? resolve(a.raisedFallback,"") : null;
+        if(!p || !inTeamList(p)) return;
+        if(d && p.dept!==d) return;
+        if(rk && (a.cc||a.risk)!==rk) return;
+        if(lc && a.loc!==lc) return;
+        raised = {p, others:[]};
+        control = a.cc || a.risk || "—";
+      }
+      const row = {...a, control, raised, linked, open:isOpen(a.status), synthetic:false};
+      if(q && !linked && ![control,a.finding,a.action,a.resp,raised.p.name].join(" ").toLowerCase().includes(q)) return;
+      out.push(row);
+      if(linked) vidCount.set(a.vid, (vidCount.get(a.vid)||0)+1);
+    });
+  }
+  // Every non-compliant item counted in the CRM details table gets its own row here – one row per
+  // Non-Compl. count, minus however many of those are already covered by a real action-plan entry.
+  // Sum non-compliant items across ALL report lines of each verification (the export has one line per
+  // critical control), keeping each item's own control.
+  const itemsByVid = new Map();
+  recs.forEach(r=>{
+    let e = itemsByVid.get(r.id);
+    if(!e){ e = {v:r, items:[]}; itemsByVid.set(r.id, e); }
+    if(r.verKey!==e.v.verKey) return;                 // "each" mode repeats a line per credited verifier
+    for(let i=0;i<(r.nonc||0);i++) e.items.push(r.cc || ccByVid.get(r.id) || r.risk || "—");
+  });
+  itemsByVid.forEach((e,vid)=>{
+    const v = e.v, rest = e.items.slice(vidCount.get(vid)||0);
+    if(!rest.length) return;
+    const raised = {p:v.p, others:v.people.filter(x=>x.key!==v.p.key).map(x=>x.name)};
+    rest.forEach(control=>{
+      out.push({apid:"", vid, control, finding:"", action:"", resp:"", status:"", loc:v.loc, risk:v.risk, cc:control, raised, linked:true, open:true, synthetic:true});
+    });
+  });
+  const st = $("#fStatus") ? $("#fStatus").value : "";
+  return out.filter(r=>!st || (st==="open"?r.open:!r.open))
+            .sort((a,b)=>(b.open-a.open) || a.control.localeCompare(b.control) || a.apid.localeCompare(b.apid));
+}
+
+async function loadUsers(file){
+  try{
+    const aoa = await readFile(file);
+    const h = findHeaderRow(aoa, /^forwooduuid$/i);
+    if(h<0) throw new Error("No “forwoodUuid” column found in the user list.");
+    const hd = aoa[h].map(c=>String(c).trim().toLowerCase());
+    const ci = n => hd.indexOf(n.toLowerCase());
+    const cols = ["forwoodUuid","email","firstName","lastName","preferredName","username","status"].map(ci);
+    const rows = aoa.slice(h+1).filter(r=>String(r[cols[0]]).trim()).map(r=>cols.map(i=>i>-1?String(r[i]).trim():""));
+    users = {rows, source:file.name};
+    store.set("ccsi.users", users);
+    buildDirectory(); clearCaches(); buildFilters(); render();
+    toast("Forwood user list updated");
+  }catch(err){ toast(err.message || "Could not read that file."); console.error(err); }
+}
+
+/* ---------- Data shaping ---------- */
+const num = v => { const n = parseFloat(String(v).replace(",",".")); return isFinite(n) ? n : 0; };
+function commentCount(v){
+  const s = String(v ?? "").trim();
+  if(!s || s==="0") return 0;
+  const m = s.match(/^(\d+)\b/);
+  return m ? +m[1] : 1;
+}
+const MONTHS = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+function parseDate(v){
+  if(v===""||v==null) return null;
+  if(typeof v === "number") return new Date(Math.round((v-25569)*864e5));
+  const s = String(v).trim();
+  const tm = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/); const hh = tm?+tm[1]:0, mi = tm?+tm[2]:0, ss = tm&&tm[3]?+tm[3]:0;
+  let m = s.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4})/);
+  if(m && MONTHS[m[2].toLowerCase()]!=null) return new Date(+m[3], MONTHS[m[2].toLowerCase()], +m[1], hh, mi, ss);
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
+  if(m) return new Date(+m[3], +m[2]-1, +m[1], hh, mi, ss);
+  const d = new Date(s); return isNaN(d) ? null : d;
+}
+const cell = (r,k) => map[k]>-1 ? r[map[k]] : "";
+const splitVer = s => String(s??"").split(/[,;/]|\s+&\s+/).map(x=>x.trim()).filter(Boolean);
+
+function records(){
+  if(!report) return [];
+  const mode = $("#vMode").value;
+  const out = [];
+  report.rows.forEach(r=>{
+    const vers = splitVer(cell(r,"ver"));
+    const fid = String(cell(r,"fid")).trim();
+    const people = []; const seen = new Set();
+    vers.forEach((v,i)=>{ const p = resolve(v, i===0 ? fid : ""); if(inTeamList(p) && !seen.has(p.key)){ seen.add(p.key); people.push(p); } });
+    if(!people.length) return;   // nobody on this verification is in the team members list
+    const base = {
+      id: String(cell(r,"id")).trim(),
+      risk: String(cell(r,"risk")).trim() || "—",
+      task: String(cell(r,"task")).trim() || "—",
+      loc: String(cell(r,"loc")).trim() || "—",
+      cc: String(cell(r,"cc")).trim(),
+      compl: num(cell(r,"compl")), nonc: num(cell(r,"nonc")), na: num(cell(r,"na")),
+      com: commentCount(cell(r,"com")),
+      date: parseDate(cell(r,"date")),
+      people
+    };
+    const list = mode==="each" ? people : [people[0]];
+    list.forEach(p=>out.push({...base, p, ver:p.name, verKey:p.key, dept:p.dept}));
+  });
+  return out;
+}
+function filtered(){
+  const d = $("#fDept").value, rk = $("#fRisk").value, lc = $("#fLoc").value, q = $("#fText").value.trim().toLowerCase();
+  const from = $("#fFrom").value ? new Date($("#fFrom").value+"T00:00:00") : null;
+  const to = $("#fTo").value ? new Date($("#fTo").value+"T23:59:59") : null;
+  return records().filter(r=>
+    (!d || r.dept===d) && (!rk || r.risk===rk) && (!lc || r.loc===lc) &&
+    (!from || (r.date && r.date>=from)) && (!to || (r.date && r.date<=to)) &&
+    (!q || [r.ver,r.task,r.loc,r.risk,r.dept].join(" ").toLowerCase().includes(q))
+  );
+}
+function aggregate(recs){
+  const g = new Map();
+  recs.forEach(r=>{
+    const key = [r.id || Math.random(), r.verKey].join("\u0001");
+    if(!g.has(key)) g.set(key,{vid:r.id, dateMs:r.date?r.date.getTime():0, date:r.date?fmtDateTime(r.date):"—", risk:r.risk,task:r.task,loc:r.loc,ver:r.ver,verKey:r.verKey,p:r.p,dept:r.dept,ids:new Set(),co:new Set(),compl:0,nonc:0,com:0,na:0});
+    const e = g.get(key);
+    e.ids.add(r.id || Math.random());
+    r.people.forEach(q=>q.key!==r.verKey&&e.co.add(q.name));
+    e.compl+=r.compl; e.nonc+=r.nonc; e.com+=r.com; e.na+=r.na;
+  });
+  return [...g.values()].map(e=>({...e, actual:e.ids.size, co:[...e.co]}));
+}
+/* ---------- Filters ---------- */
+function fillSelect(sel, values, allLabel){
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${allLabel}</option>` + values.map(v=>`<option ${v===cur?"selected":""}>${esc(v)}</option>`).join("");
+}
+function allDepts(){ return [...new Set([...team.rows, ...EXTRA_TEAM].map(r=>r[1]).filter(Boolean))].sort((a,b)=>a.localeCompare(b)); }
+function buildFilters(){
+  const recs = records();
+  const uniq = f => [...new Set(recs.map(f))].sort((a,b)=>a.localeCompare(b));
+  // every department from the team members list, with how many verifications it has in this report
+  const cnt = {}; recs.forEach(r=>{ (cnt[r.dept] ||= new Set()).add(r.id); });
+  const sel = $("#fDept"), cur = sel.value;
+  const extra = uniq(r=>r.dept).filter(d=>!allDepts().includes(d));
+  sel.innerHTML = `<option value="">All departments</option>` + [...allDepts(), ...extra].map(d=>`<option value="${esc(d)}" ${d===cur?"selected":""}>${esc(d)} (${cnt[d]?cnt[d].size:0})</option>`).join("");
+  fillSelect($("#fRisk"), uniq(r=>r.risk), "All critical risks");
+  fillSelect($("#fLoc"), uniq(r=>r.loc), "All locations");
+  const ds = recs.map(r=>r.date).filter(Boolean).sort((a,b)=>a-b);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  if(ds.length && !$("#fFrom").value && !$("#fTo").value){ $("#fFrom").placeholder = iso(ds[0]); }
+  renderUnmatched(recs);
+}
+
+/* ---------- Unmatched verifiers ---------- */
+function renderUnmatched(){
+  const box = $("#unmatched");
+  if(!report){ box.innerHTML=""; return; }
+  const ppl = new Map();
+  report.rows.forEach(r=>{ const fid=String(cell(r,"fid")).trim(); splitVer(cell(r,"ver")).forEach((v,i)=>{ const p=resolve(v,i===0?fid:""); ppl.set(p.key+"|"+norm(v),p); }); });
+  const list = [...ppl.values()];
+  const amb = [...new Map(list.filter(p=>p.amb).map(p=>[norm(p.name),p])).values()];
+  const picked = [...new Map(list.filter(p=>p.uuid && namePick[norm(p.name)]===p.uuid).map(p=>[norm(p.name),p])).values()];
+  const nodept = [...new Map(list.filter(p=>!inTeamList(p)).map(p=>[p.key,p])).values()].sort((a,b)=>a.name.localeCompare(b.name));
+  if(!amb.length && !picked.length && !nodept.length){ box.innerHTML=""; return; }
+  const depts = [...new Set(team.rows.map(r=>r[1]).filter(Boolean))].sort();
+  const acctOpt = (p,sel) => (p.amb || (nameIdx.get(norm(p.name))||[])).map(id=>{ const u=dir.get(id); const d=userDepts(id); return `<option value="${esc(id)}" ${sel===id?"selected":""}>${esc(u.email||u.username)}${d?" – "+esc(d.depts[0]):""}${u.status.toUpperCase()!=="ACTIVE"?" (disabled)":""}</option>`; }).join("");
+  let h = "";
+  if(amb.length || picked.length){
+    h += `<div class="unm"><h3>Same name, several Forwood accounts</h3><p>Choose the right account by email. The choice is saved against the name, and the lead verifier's Forwood ID is learned so it resolves automatically next time.</p>
+      ${[...amb,...picked].map(p=>`<div class="r"><span>${esc(p.name)}</span><select data-pick="${esc(norm(p.name))}"><option value="">Choose account…</option>${acctOpt(p, namePick[norm(p.name)])}</select></div>`).join("")}</div>`;
+  }
+  if(nodept.length){
+    h += `<div class="unm" style="border-left-color:var(--muted)"><h3>${nodept.length} verifier(s) left out – not matched to a department</h3>
+      <p>Not on the team members list under this name, or their Forwood account couldn't be matched. Pick a department below to include them anyway – it's saved in this browser and reused automatically the next time this name shows up.</p>
+      ${nodept.map(p=>{
+        const mo = manual[p.key] || {};
+        return `<div class="r"><span>${esc(p.name)}</span>
+          <select data-k="${esc(p.key)}"><option value="">Not in a department</option>${depts.map(d=>`<option value="${esc(d)}" ${mo.dept===d?"selected":""}>${esc(d)}</option>`).join("")}</select>
+          <input type="email" data-ke="${esc(p.key)}" placeholder="Email (optional)" value="${esc(mo.email||p.email||"")}">
+        </div>`;
+      }).join("")}</div>`;
+  }
+  box.innerHTML = h;
+  box.querySelectorAll("select[data-pick]").forEach(s=>s.onchange=()=>{
+    if(s.value) namePick[s.dataset.pick]=s.value; else delete namePick[s.dataset.pick];
+    store.set("ccsi.namePick", namePick); clearCaches(); buildFilters(); render();
+  });
+  box.querySelectorAll("select[data-k]").forEach(s=>s.onchange=()=>{
+    const k = s.dataset.k, inp = box.querySelector(`input[data-ke="${CSS.escape(k)}"]`);
+    if(s.value) manual[k] = {dept:s.value, email:(inp?inp.value:"").trim()}; else delete manual[k];
+    store.set("ccsi.manualDept", manual); clearCaches(); buildFilters(); render();
+  });
+  box.querySelectorAll("input[data-ke]").forEach(inp=>inp.onchange=()=>{
+    const k = inp.dataset.ke;
+    if(manual[k]){ manual[k].email = inp.value.trim(); store.set("ccsi.manualDept", manual); clearCaches(); render(); }
+  });
+}
+
+/* ---------- Render ---------- */
+const COLS = [
+  {k:"idx",label:"#",cls:"n idx",nosort:true},
+  {k:"date",label:"Date created",cls:"dt"},
+  {k:"risk",label:"Critical Risk",cls:"t"},
+  {k:"task",label:"Work Area",cls:"t"},
+  {k:"loc",label:"Location",cls:"t"},
+  {k:"ver",label:"Verifier",cls:"t"},
+  {k:"actual",label:"Actual",cls:"n"},
+  {k:"compl",label:"Compl.",cls:"n"},
+  {k:"nonc",label:"Non-Compl.",cls:"n"},
+  {k:"com",label:"Comments",cls:"n"},
+  {k:"na",label:"N/A",cls:"n"}
+];
+const sumRows = rs => rs.reduce((a,r)=>({actual:a.actual+r.actual,compl:a.compl+r.compl,nonc:a.nonc+r.nonc,com:a.com+r.com,na:a.na+r.na}),{actual:0,compl:0,nonc:0,com:0,na:0});
+function fmtDateTime(d){ return fmtDate(d) + (d.getHours()||d.getMinutes() ? ` ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}` : ""); }
+function fmtDate(d){ return `${d.getDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]} ${d.getFullYear()}`; }
+
+function render(){
+  const out = $("#out");
+  if(!report){ return; }
+  const recs = filtered();
+  let rows = aggregate(recs);
+  const cols = COLS;
+  const k = sort.key;
+  rows.sort((a,b)=>{
+    if(k){ const x=k==="date"?a.dateMs:a[k], y=k==="date"?b.dateMs:b[k]; const c = typeof x==="number" ? x-y : String(x).localeCompare(String(y)); if(c) return c*sort.dir; }
+    return a.risk.localeCompare(b.risk) || a.ver.localeCompare(b.ver) || a.loc.localeCompare(b.loc) || a.dateMs-b.dateMs;
+  });
+  if(!rows.length){ const dn=$("#fDept").value; out.innerHTML = `<div class="empty">${dn?`No verifications by ${esc(dn)} members match these filters.`:"No verifications match these filters."} Clear a filter to see results.</div>`; return; }
+
+  const tot = sumRows(rows);
+  const uniqIds = new Set(recs.map(r=>r.id)).size;
+  const rate = tot.compl+tot.nonc ? (100*tot.compl/(tot.compl+tot.nonc)) : 0;
+  const ncRate = tot.compl+tot.nonc ? (100*tot.nonc/(tot.compl+tot.nonc)) : 0;
+  const ds = recs.map(r=>r.date).filter(Boolean).sort((a,b)=>a-b);
+  const period = ds.length ? (fmtDate(ds[0])===fmtDate(ds[ds.length-1]) ? fmtDate(ds[0]) : `${fmtDate(ds[0])} – ${fmtDate(ds[ds.length-1])}`) : "";
+  const deptName = $("#fDept").value;
+  const titleDefault = `${deptName || "All departments"} CRM details${period ? " " + period : ""}`;
+
+  const td = (c,r,i) => {
+    if(c.k==="idx") return `<td class="${c.cls}">${i}</td>`;
+    if(c.k==="ver"){
+      const extra = r.co.length ? `<span class="more" title="Also: ${esc(r.co.join(", "))}">+${r.co.length}</span>` : "";
+      const shared = r.p && r.p.uuid && (nameIdx.get(norm(r.ver))||[]).length>1;
+      const tip = [r.ver, r.p&&r.p.email, r.dept!==UNASSIGNED?r.dept:"", r.vid?"Verification "+r.vid:""].filter(Boolean).join(" · ");
+      return `<td class="${c.cls}" title="${esc(tip)}">${esc(r.ver)}${shared?` <small style="opacity:.7">(${esc(r.p.username)})</small>`:""}${extra}</td>`;
+    }
+    if(c.k==="dept"){
+      const lk = r.p && r.p.depts ? {depts:r.p.depts} : null;
+      const others = lk && lk.depts.length>1 ? `<span class="more" title="Also in: ${esc(lk.depts.slice(1).join(", "))}">+${lk.depts.length-1}</span>` : "";
+      const owner = owners[r.dept] ? ` · Owner: ${owners[r.dept]}` : "";
+      return `<td class="${c.cls}${r.dept===UNASSIGNED?" nomatch":""}" title="${esc(r.dept+owner)}">${esc(r.dept===UNASSIGNED?"—":r.dept)}${others}</td>`;
+    }
+    const v = r[c.k];
+    return `<td class="${c.cls}${c.k==="nonc"&&v>0?" nc-hit":""}"${c.cls.includes("t")?` title="${esc(v)}"`:""}>${esc(v)}</td>`;
+  };
+  const numCells = (s, lead) => cols.map((c,ci)=>{
+    if(ci===0) return `<td></td>`;
+    if(ci===1) return `<td>${lead}</td>`;
+    if(c.cls.startsWith("n")) return `<td class="n">${s[c.k]}</td>`;
+    return `<td></td>`;
+  }).join("");
+
+  let body = "", i = 0;
+  if($("#gDept").checked){
+    const groups = new Map();
+    rows.forEach(r=>{ if(!groups.has(r.dept)) groups.set(r.dept,[]); groups.get(r.dept).push(r); });
+    [...groups.keys()].sort((a,b)=>a===UNASSIGNED?1:b===UNASSIGNED?-1:a.localeCompare(b)).forEach(d=>{
+      const g = groups.get(d);
+      body += `<tr class="grp"><td colspan="${cols.length}">${esc(d)}${owners[d]?` <span style="font-weight:500;font-family:var(--font);font-size:13.5px">· Owner: ${esc(owners[d])}</span>`:""}</td></tr>`;
+      g.forEach(r=>{ i++; body += `<tr>${cols.map(c=>td(c,r,i)).join("")}</tr>`; });
+      body += `<tr class="subt">${numCells(sumRows(g), "Subtotal")}</tr>`;
+    });
+  } else rows.forEach(r=>{ i++; body += `<tr>${cols.map(c=>td(c,r,i)).join("")}</tr>`; });
+
+  const head = cols.map(c=>`<th data-k="${c.k}" ${c.nosort?'data-nosort="1"':""}>${c.label}${sort.key===c.k?`<span class="arr">${sort.dir>0?"▲":"▼"}</span>`:""}</th>`).join("");
+  const foot = cols.map((c,ci)=> ci===1 ? `<td>Grand Total</td>` : c.cls.startsWith("n") && ci>0 ? `<td class="n">${tot[c.k]}</td>` : `<td></td>`).join("");
+
+  // Department summary
+  const dmap = new Map();
+  rows.forEach(r=>{ if(!dmap.has(r.dept)) dmap.set(r.dept,{d:r.dept,vers:new Set(),rows:[]}); const e=dmap.get(r.dept); e.vers.add(r.verKey); e.rows.push(r); });
+  const dRows = [...dmap.values()].map(e=>({...sumRows(e.rows), d:e.d, v:e.vers.size})).sort((a,b)=>b.actual-a.actual);
+  if(!$("#fDept").value) allDepts().filter(d=>!dmap.has(d)).forEach(d=>dRows.push({d, v:0, actual:0, compl:0, nonc:0, com:0, na:0}));
+  const pct = r => r.compl+r.nonc ? Math.round(100*r.compl/(r.compl+r.nonc))+"%" : "—";
+
+  out.innerHTML = `
+    <div class="kpis">
+      <div class="kpi k-verif"><div class="v">${uniqIds}</div><div class="l">Verifications</div></div>
+      <div class="kpi k-people"><div class="v">${new Set(rows.map(r=>r.verKey)).size}</div><div class="l">Verifiers</div></div>
+      <div class="kpi k-compl"><div class="v">${tot.compl}</div><div class="l">Compliance</div></div>
+      <div class="kpi k-rate" title="Compl. ÷ (Compl. + Non-Compl.)"><div class="v">${rate.toFixed(1)}%</div><div class="l">Compliance rate</div></div>
+      <div class="kpi ${tot.nonc?"bad":""}" title="From the CRM details table above only – not the Non-Compliance actions list below"><div class="v">${tot.nonc}</div><div class="l">Non-compliance</div></div>
+      <div class="kpi k-ncrate" title="Non-Compl. ÷ (Compl. + Non-Compl.), from the CRM details table above only"><div class="v">${ncRate.toFixed(1)}%</div><div class="l">Non-compliance rate</div></div>
+    </div>
+    <div class="titlebar">
+      <input id="tblTitle" value="${esc(titleDefault)}" aria-label="Table title">
+      <div class="no-print" style="display:flex;gap:8px">
+        <button class="btn primary" id="copyBtn">Copy table</button>
+        <button class="btn" id="imgBtn">Copy as image</button>
+      </div>
+    </div>
+    <div class="tbl-wrap"><table class="vt ${$("#wrapTxt").checked?"wrap":""}" id="mainTbl">
+      <thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot><tr>${foot}</tr></tfoot>
+    </table></div>
+    ${$("#vMode").value==="each"?`<p class="note">Shared verifications are credited to every verifier listed, so totals here can be higher than the report's own totals.</p>`:`<p class="note">Each verification has its own row, even when the same verifier checked the same location more than once. Only verifiers on the team members list are shown; where several are listed, the first team member is credited and the others show as +n.</p>`}
+
+    ${actionsHtml(recs)}
+
+`;
+
+  $("#mainTbl thead").onclick = e => {
+    const th = e.target.closest("th"); if(!th || th.dataset.nosort) return;
+    const key = th.dataset.k; sort = sort.key===key ? (sort.dir>0 ? {key,dir:-1} : {key:null,dir:1}) : {key,dir: ["actual","compl","nonc","com","na"].includes(key)?-1:1};
+    render();
+  };
+  $("#copyBtn").onclick = () => copyTable($("#mainTbl"), "");
+  if($("#fStatus")) $("#fStatus").onchange = e => { actStatus = e.target.value; render(); };
+  if($("#copyActBtn")) $("#copyActBtn").onclick = () => copyTable($("#actTbl"), "Non-Compliance", {head:"#4AABC5"});
+  $("#imgBtn").onclick = () => copyImage($("#mainTbl"), "", true);
+  if($("#imgActBtn")) $("#imgActBtn").onclick = () => copyImage($("#actTbl"), "Non-Compliance");
+}
+
+let actStatus = "";
+function actionsHtml(recs){
+  const rows = actionRows(recs);
+  const openN = rows.filter(r=>r.open).length;
+  const statusSel = `<label style="font-size:13px;color:var(--muted)">Status <select id="fStatus"><option value="">All</option><option value="open" ${actStatus==="open"?"selected":""}>Open</option><option value="closed" ${actStatus==="closed"?"selected":""}>Closed</option></select></label>`;
+  const bar = `<div class="actbar"><h2>Non-Compliance <small style="font-family:var(--font);font-size:14px;font-weight:400;color:var(--muted)">${rows.length} action(s), ${openN} open</small></h2>
+    <div class="no-print" style="display:flex;gap:8px;align-items:center">${statusSel}<button class="btn primary" id="copyActBtn" ${rows.length?"":"disabled"}>Copy table</button><button class="btn" id="imgActBtn" ${rows.length?"":"disabled"}>Copy as image</button></div></div>`;
+  if(!rows.length) return bar + `<div class="empty" style="margin-top:0">No non-compliances for these filters.</div>`;
+  return bar + `<div class="tbl-wrap"><table class="vt act" id="actTbl" style="min-width:900px">
+    <thead><tr><th>#</th><th>Controls</th><th>Finding</th><th>Action</th><th>Responsible</th><th>Raised by</th><th>Status</th></tr></thead>
+    <tbody>${rows.map((r,i)=>`<tr>
+      <td class="n idx">${i+1}</td>
+      <td class="t">${esc(r.control)}</td>
+      <td class="t">${esc(r.finding||"—")}</td>
+      <td class="t">${esc(r.action||"—")}</td>
+      <td class="t">${esc(r.resp||"—")}</td>
+      <td class="t" title="${esc([r.raised.p.name, r.raised.p.email, r.raised.p.dept].filter(Boolean).join(" · "))}">${esc(r.raised.p.name)}${r.raised.others.length?`<span class="more" title="Also: ${esc(r.raised.others.join(", "))}">+${r.raised.others.length}</span>`:""}</td>
+      <td class="n"><span class="pill ${r.synthetic?"none":(r.open?"open":"closed")}" title="${r.synthetic?"No action plan on file for this verification":esc(r.status)+(r.end&&r.end!=="N/A"?" · due "+esc(r.end):"")}">${r.synthetic?"No action plan":(r.open?"Open":"Closed")}</span></td>
+    </tr>`).join("")}</tbody></table></div>
+    ${rows.some(r=>!r.linked)?`<p class="note">Actions whose verification isn't in the loaded report use the person who created or last updated the action as “Raised by”.</p>`:""}
+    ${rows.some(r=>r.synthetic)?`<p class="note">Rows marked “No action plan” are non-compliances recorded in the CRM details table with no matching entry in the loaded action-plan list.</p>`:""}
+    <p class="note">Scoped to the Start Date of each action, matching the date range of the CRM details table above (narrowed further by the From/To filter if set). An action with no Start Date on file, or one outside that range, is left out even if its verification is in range. Rows with no action plan use the verification's own date instead.</p>`;
+}
+
+/* ---------- Copy a table as a picture (PNG) ---------- */
+const SLIDE_W = 1600;   // fixed render width so the image already fills a 16:9 slide – no stretching after paste
+function renderTableImage(tbl, title, withKpis){
+  const root = document.documentElement, prevTheme = root.getAttribute("data-theme");
+  root.setAttribute("data-theme","light");                      // images always use the light palette
+  const box = document.createElement("div");
+  box.style.cssText = `position:fixed;left:-20000px;top:0;background:#ffffff;padding:18px;width:${SLIDE_W}px;box-sizing:border-box;font-family:var(--font);color:#1f2328`;
+  if(title){
+    const h = document.createElement("div");
+    h.textContent = title;
+    h.style.cssText = "font-family:var(--font-c);font-weight:700;font-size:20px;margin:0 0 10px";
+    box.append(h);
+  }
+  if(withKpis){
+    const kpis = $(".kpis");
+    if(kpis){
+      const kclone = kpis.cloneNode(true);
+      kclone.style.margin = "0 0 14px";
+      box.append(kclone);
+    }
+  }
+  const clone = tbl.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.classList.add("wrap");
+  clone.style.minWidth = "0"; clone.style.width = "100%"; clone.style.tableLayout = "auto";
+  clone.querySelectorAll(".arr,.more").forEach(n=>n.remove());
+  clone.querySelectorAll("td.t").forEach(td=>{ td.style.maxWidth = "none"; td.style.whiteSpace = "normal"; });
+  box.append(clone);
+  document.body.appendChild(box);
+  const done = () => { box.remove(); if(prevTheme) root.setAttribute("data-theme",prevTheme); else root.removeAttribute("data-theme"); };
+  return html2canvas(box, {scale:2, backgroundColor:"#ffffff", logging:false})
+    .then(c=>{ done(); return c; }, e=>{ done(); throw e; });
+}
+function copyImage(tbl, title, withKpis){
+  if(typeof html2canvas === "undefined"){ toast("The image tool didn't load – check your connection and reload."); return; }
+  if(!tbl){ toast("Nothing to copy yet."); return; }
+  toast("Creating image…");
+  const canvasP = renderTableImage(tbl, title, withKpis);
+  const blobP = canvasP.then(c=>new Promise(res=>c.toBlob(res,"image/png")));
+  let tried = false;
+  try{
+    if(navigator.clipboard && window.ClipboardItem){
+      tried = true;
+      navigator.clipboard.write([new ClipboardItem({"image/png": blobP})])
+        .then(()=>toast("Image copied – paste into PowerPoint, Outlook, Teams or Word"),
+              ()=>canvasP.then(showImage).catch(imgFail));
+    }
+  }catch(e){ tried = false; }
+  if(!tried) canvasP.then(showImage).catch(imgFail);
+}
+function imgFail(e){ console.error(e); toast("Couldn't create the image."); }
+function showImage(canvas){
+  const url = canvas.toDataURL("image/png");
+  const ov = document.createElement("div");
+  ov.className = "imgov";
+  ov.innerHTML = `<div class="imgbox"><div class="imghd"><b>Right-click the image and choose “Copy image”</b><span>On a phone or tablet, press and hold the image.</span><button class="btn" aria-label="Close">Close</button></div><img alt="Table image" src="${url}"></div>`;
+  ov.onclick = e => { if(e.target===ov || e.target.tagName==="BUTTON") ov.remove(); };
+  document.addEventListener("keydown", function k(e){ if(e.key==="Escape"){ ov.remove(); document.removeEventListener("keydown",k); } });
+  document.body.appendChild(ov);
+  toast("Your browser blocked direct copying – copy the image from the preview");
+}
+
+/* ---------- Copy with inline styles (pastes cleanly into Outlook, PowerPoint, Word, Excel) ---------- */
+function copyTable(tbl, title, opt={}){
+  const C = {gold:"#B98A4E", a:"#EFE0D6", b:"#F6ECE7", teal:"#2AA3B5", sub:"#E2CDB8", bad:"#B3261E"};
+  const font = "font-family:Calibri,Arial,sans-serif;font-size:11pt;";
+  let html = (title ? `<p style="${font}font-weight:bold;font-size:13pt;margin:0 0 6px">${esc(title)}</p>` : "") + `<table style="border-collapse:collapse;${font}">`;
+  tbl.querySelectorAll("tr").forEach((tr,ri)=>{
+    const isHead = tr.parentElement.tagName==="THEAD", isFoot = tr.parentElement.tagName==="TFOOT";
+    const isGrp = tr.classList.contains("grp"), isSub = tr.classList.contains("subt");
+    const bodyIdx = isHead||isFoot ? 0 : [...tr.parentElement.children].filter(x=>!x.classList.contains("grp")&&!x.classList.contains("subt")).indexOf(tr);
+    const bg = isHead ? (opt.head||C.gold) : isFoot ? C.teal : (isGrp||isSub) ? C.sub : (bodyIdx%2===0 ? C.a : C.b);
+    const color = isHead||isFoot ? "#FFFFFF" : "#2A2724";
+    html += "<tr>";
+    tr.querySelectorAll("th,td").forEach(c=>{
+      const txt = c.querySelector(".arr") ? c.childNodes[0].textContent : [...c.childNodes].filter(n=>!(n.classList&&n.classList.contains("more"))).map(n=>n.textContent).join("");
+      const center = c.classList.contains("n") || isHead;
+      const nc = c.classList.contains("nc-hit");
+      const span = c.colSpan>1 ? ` colspan="${c.colSpan}"` : "";
+      html += `<td${span} style="background:${bg};color:${nc?C.bad:color};${isHead||isFoot||isGrp||nc?"font-weight:bold;":""}text-align:${center?"center":"left"};padding:6px 9px;border:1px solid #FFFFFF;${opt.head?"vertical-align:top":"white-space:nowrap"}">${esc(txt.trim())}</td>`;
+    });
+    html += "</tr>";
+  });
+  html += "</table>";
+  const plain = [...tbl.querySelectorAll("tr")].map(tr=>[...tr.children].map(c=>c.textContent.trim()).join("\t")).join("\n");
+  const done = () => toast("Table copied – paste into Outlook, PowerPoint, Word or Excel");
+  const fallback = () => {
+    const d = document.createElement("div"); d.contentEditable = "true"; d.style.cssText = "position:fixed;left:-9999px;top:0"; d.innerHTML = html; document.body.appendChild(d);
+    const r = document.createRange(); r.selectNodeContents(d); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    let ok = false; try{ ok = document.execCommand("copy"); }catch(e){}
+    s.removeAllRanges(); d.remove();
+    ok ? done() : toast("Copy blocked by the browser – select the table and press Ctrl+C");
+  };
+  try{
+    if(navigator.clipboard && window.ClipboardItem){
+      navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([plain],{type:"text/plain"})})]).then(done, fallback);
+    } else fallback();
+  }catch(e){ fallback(); }
+}
+
+/* ---------- Wiring ---------- */
+function wireDrop(zone, input, handler){
+  input.onchange = () => input.files[0] && handler(input.files[0]);
+  ["dragenter","dragover"].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.add("over");}));
+  ["dragleave","drop"].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.remove("over");}));
+  zone.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; f && handler(f); });
+  zone.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); input.click(); } });
+}
+wireDrop($("#dropReport"), $("#fileReport"), loadReport);
+wireDrop($("#dropTeam"), $("#fileTeam"), loadTeam);
+wireDrop($("#dropUsers"), $("#fileUsers"), loadUsers);
+wireDrop($("#dropActions"), $("#fileActions"), loadActions);
+["#fDept","#fRisk","#fLoc","#fFrom","#fTo","#gDept","#wrapTxt"].forEach(s=>$(s).addEventListener("change",render));
+$("#fText").addEventListener("input",render);
+$("#vMode").addEventListener("change",()=>{ buildFilters(); render(); });
+
+const themes = ["auto","light","dark"];
+let theme = store.get("ccsi.theme") || "auto";
+function applyTheme(){ if(theme==="auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme",theme); $("#themeBtn").textContent = "Theme: "+theme; }
+$("#themeBtn").onclick = () => { theme = themes[(themes.indexOf(theme)+1)%3]; store.set("ccsi.theme",theme); applyTheme(); };
+applyTheme();
+
+/* Page name: click the heading to rename it; kept in this browser */
+(function(){
+  const t = $("#appTitle"), saved = store.get("ccsi.appTitle");
+  if(saved){ t.textContent = saved; document.title = saved; }
+  t.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); t.blur(); } });
+  t.addEventListener("blur", ()=>{
+    const v = t.textContent.trim() || "CCSI Verification Report";
+    t.textContent = v; document.title = v; store.set("ccsi.appTitle", v);
+  });
+})();
+
+if(typeof XLSX === "undefined"){ $("#repStatus").textContent = "The spreadsheet reader didn't load – check your connection and reload."; }
+buildDeptIndex();
+buildDirectory();
+renderMapControls();
+</script>
+</body>
+</html>
