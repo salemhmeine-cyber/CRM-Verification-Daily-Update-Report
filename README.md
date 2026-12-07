@@ -4,11 +4,9 @@ A self-contained HTML tool for building CCSI/CRM critical-risk verification repo
 
 ## Live version
 
-Once GitHub Pages is enabled for this repository (Settings → Pages → Deploy from branch → `main` / root), the tool will be available at:
+https://salemhmeine-cyber.github.io/CRM-Verification-Daily-Update-Report/
 
-```
-https://salemhmeine-cyber.github.io/crm-verification-daily-update-report/
-```
+(Use the link exactly as written, including capital letters.)
 
 ## What it does
 
@@ -18,9 +16,8 @@ https://salemhmeine-cyber.github.io/crm-verification-daily-update-report/
 
 ## Files
 
-- `index.html` — the application (open directly in a browser, no installation needed).
-- `CRM Verification Daily Update Report.html` — identical copy, kept for a friendlier download filename.
+- `index.html` - the application (open directly in a browser, no installation needed).
 
 ## Updating
 
-Everything (layout, logic, built-in team/user directory) lives inside the single HTML file — edit it directly and commit.
+Everything (layout, logic, built-in team/user directory) lives inside the single HTML file - edit it directly and commit.
