@@ -151,7 +151,7 @@ table.vt.act td.t{max-width:none;white-space:normal;min-width:120px}
 <body>
 <div class="wrap">
   <header class="top">
-    <h1><span id="appTitle" contenteditable="true" spellcheck="false" title="Click to rename">CRM Verification Daily Update Report</span> <span class="verbadge" title="See what's changed below">v2.1</span><small>Load the Forwood verification-list export. Each verifier is identified by their Forwood account (forwoodUuid and email), then linked to a department.</small></h1>
+    <h1><span id="appTitle" contenteditable="true" spellcheck="false" title="Click to rename">CRM Verification Daily Update Report</span> <span class="verbadge" title="See what's changed below">v2.2</span><small>Load the Forwood verification-list export. Each verifier is identified by their Forwood account (forwoodUuid and email), then linked to a department.</small></h1>
     <div class="no-print" style="display:flex;gap:8px">
       <button class="btn" id="themeBtn" title="Switch light / dark">Theme</button>
     </div>
@@ -160,8 +160,12 @@ table.vt.act td.t{max-width:none;white-space:normal;min-width:120px}
   <div class="topnote"><b>Note:</b> This report counts verification checks only – task-based verifications are excluded. Where a verification lists more than one verifier, the check is credited to the primary (first-listed) verifier only; co-verifiers are not counted separately.</div>
 
   <details class="changelog" id="changelog">
-    <summary>What's changed (v2.1)</summary>
+    <summary>What's changed (v2.2)</summary>
     <div class="cl-body">
+      <h4>v2.2</h4>
+      <ul>
+        <li>The Department drop-down (and the “left out” assignment list) now shows only the 18 approved departments, each with its owner: Camp, Environment, GM, Health and Safety, HR, IT, Mining, Mobile Maintenance, Power Generation, Process, Process Electrical, Project, SCM, Security, SENISA, Tech-Services, Support Services and Training. Any other team in a loaded list is ignored.</li>
+      </ul>
       <h4>v2.1</h4>
       <ul>
         <li>Renamed the report to “CRM Verification Daily Update Report” and refreshed the colour theme.</li>
@@ -260,6 +264,16 @@ function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("sh
 
 /* ---------- State ---------- */
 let team = store.get("ccsi.team") || {rows: DEFAULT_TEAM, source: "Built-in list"};
+/* Only these departments are used and shown (department -> owner). Any other team in a loaded list is ignored. */
+const ALLOWED_DEPTS = {
+  "Camp":"Moctar Salem Lab", "Environment":"Mohamedou Sidi Mohamed", "GM":"Jaylem Manhas",
+  "Health and Safety":"Caleb Trease", "HR":"Abdellahi Minaya", "IT":"Saleck Ahmedou", "Mining":"Rusty ODell",
+  "Mobile Maintenance":"Vladimir Shepel", "Power Generation":"Nathaniel Inglis", "Process":"Ahmed Faisal",
+  "Process Electrical":"Johannes Anderson", "Project":"Evan DeWitt", "SCM":"Bakhitzhan Baiteliov",
+  "Security":"Moulaye Sfitt", "SENISA":"Mahfoudh Telmoud", "Tech-Services":"Kirk Klassen",
+  "Support Services":"Moctar Salem Lab", "Training":"Bass Bass"
+};
+const okDept = d => Object.prototype.hasOwnProperty.call(ALLOWED_DEPTS, d);
 let manual = store.get("ccsi.manualDept") || {};      // uuid or "n:"+normName -> department
 let users = store.get("ccsi.users") || {rows: DEFAULT_USERS, source: "Built-in list"};
 let namePick = store.get("ccsi.namePick") || {};     // normName -> uuid (chosen for duplicate names)
@@ -272,7 +286,7 @@ let sort = {key:null, dir:1};
 let deptIndex = new Map(), tokenIndex = [], owners = {};
 function buildDeptIndex(){
   deptIndex = new Map(); tokenIndex = []; owners = {};
-  const merged = [...team.rows, ...EXTRA_TEAM.filter(x=>!team.rows.some(r=>norm(r[0])===norm(x[0])))];
+  const merged = [...team.rows, ...EXTRA_TEAM.filter(x=>!team.rows.some(r=>norm(r[0])===norm(x[0])))].filter(r=>okDept(r[1]));
   merged.forEach(([m,d,o,s])=>{
     if(!m || !d) return;
     const k = norm(m);
@@ -281,8 +295,9 @@ function buildDeptIndex(){
     if(!e.depts.includes(d)) e.depts.push(d);
     if(o) owners[d] = o;
   });
+  Object.assign(owners, ALLOWED_DEPTS);
   deptIndex.forEach((v,k)=>tokenIndex.push({k, t: tokens(v.name)}));
-  $("#teamStatus").textContent = `${deptIndex.size} people in ${new Set(team.rows.map(r=>r[1]).filter(Boolean)).size} departments (${team.source})`;
+  $("#teamStatus").textContent = `${deptIndex.size} people in ${new Set(team.rows.map(r=>r[1]).filter(okDept)).size} departments (${team.source})`;
 }
 const UNASSIGNED = "Not in department list";
 /* Department list lookup by name (used for a directory user's names, or a verifier not in the directory) */
@@ -349,7 +364,7 @@ function resolve(name, fid){
     res = {key:"n:"+nk, uuid:null, name, email:"", depts:d, amb};
   }
   const mo = manual[res.key];
-  if(mo && mo.dept){
+  if(mo && mo.dept && okDept(mo.dept)){
     res.depts = [mo.dept]; res.dept = mo.dept; res.manual = true;
     if(mo.email) res.email = mo.email;
   } else {
@@ -643,7 +658,7 @@ function fillSelect(sel, values, allLabel){
   const cur = sel.value;
   sel.innerHTML = `<option value="">${allLabel}</option>` + values.map(v=>`<option ${v===cur?"selected":""}>${esc(v)}</option>`).join("");
 }
-function allDepts(){ return [...new Set([...team.rows, ...EXTRA_TEAM].map(r=>r[1]).filter(Boolean))].sort((a,b)=>a.localeCompare(b)); }
+function allDepts(){ return Object.keys(ALLOWED_DEPTS).sort((a,b)=>a.localeCompare(b)); }
 function buildFilters(){
   const recs = records();
   const uniq = f => [...new Set(recs.map(f))].sort((a,b)=>a.localeCompare(b));
@@ -671,7 +686,7 @@ function renderUnmatched(){
   const picked = [...new Map(list.filter(p=>p.uuid && namePick[norm(p.name)]===p.uuid).map(p=>[norm(p.name),p])).values()];
   const nodept = [...new Map(list.filter(p=>!inTeamList(p)).map(p=>[p.key,p])).values()].sort((a,b)=>a.name.localeCompare(b.name));
   if(!amb.length && !picked.length && !nodept.length){ box.innerHTML=""; return; }
-  const depts = [...new Set(team.rows.map(r=>r[1]).filter(Boolean))].sort();
+  const depts = allDepts();
   const acctOpt = (p,sel) => (p.amb || (nameIdx.get(norm(p.name))||[])).map(id=>{ const u=dir.get(id); const d=userDepts(id); return `<option value="${esc(id)}" ${sel===id?"selected":""}>${esc(u.email||u.username)}${d?" – "+esc(d.depts[0]):""}${u.status.toUpperCase()!=="ACTIVE"?" (disabled)":""}</option>`; }).join("");
   let h = "";
   if(amb.length || picked.length){
