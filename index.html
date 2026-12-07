@@ -151,7 +151,7 @@ table.vt.act td.t{max-width:none;white-space:normal;min-width:120px}
 <body>
 <div class="wrap">
   <header class="top">
-    <h1><span id="appTitle" contenteditable="true" spellcheck="false" title="Click to rename">CRM Verification Daily Update Report</span> <span class="verbadge" title="See what's changed below">v2.2</span><small>Load the Forwood verification-list export. Each verifier is identified by their Forwood account (forwoodUuid and email), then linked to a department.</small></h1>
+    <h1><span id="appTitle" contenteditable="true" spellcheck="false" title="Click to rename">CRM Verification Daily Update Report</span> <span class="verbadge" title="See what's changed below">v2.3</span><small>Load the Forwood verification-list export. Each verifier is identified by their Forwood account (forwoodUuid and email), then linked to a department.</small></h1>
     <div class="no-print" style="display:flex;gap:8px">
       <button class="btn" id="themeBtn" title="Switch light / dark">Theme</button>
     </div>
@@ -160,11 +160,15 @@ table.vt.act td.t{max-width:none;white-space:normal;min-width:120px}
   <div class="topnote"><b>Note:</b> This report counts verification checks only – task-based verifications are excluded. Where a verification lists more than one verifier, the check is credited to the primary (first-listed) verifier only; co-verifiers are not counted separately.</div>
 
   <details class="changelog" id="changelog">
-    <summary>What's changed (v2.2)</summary>
+    <summary>What's changed (v2.3)</summary>
     <div class="cl-body">
+      <h4>v2.3</h4>
+      <ul>
+        <li>Added “Tasiast Contractors” to the Department drop-down (now 19 approved departments).</li>
+      </ul>
       <h4>v2.2</h4>
       <ul>
-        <li>The Department drop-down (and the “left out” assignment list) now shows only the 18 approved departments, each with its owner: Camp, Environment, GM, Health and Safety, HR, IT, Mining, Mobile Maintenance, Power Generation, Process, Process Electrical, Project, SCM, Security, SENISA, Tech-Services, Support Services and Training. Any other team in a loaded list is ignored.</li>
+        <li>The Department drop-down (and the “left out” assignment list) now shows only the approved departments, each with its owner: Camp, Environment, GM, Health and Safety, HR, IT, Mining, Mobile Maintenance, Power Generation, Process, Process Electrical, Project, SCM, Security, SENISA, Tech-Services, Support Services and Training. Any other team in a loaded list is ignored.</li>
       </ul>
       <h4>v2.1</h4>
       <ul>
@@ -271,7 +275,8 @@ const ALLOWED_DEPTS = {
   "Mobile Maintenance":"Vladimir Shepel", "Power Generation":"Nathaniel Inglis", "Process":"Ahmed Faisal",
   "Process Electrical":"Johannes Anderson", "Project":"Evan DeWitt", "SCM":"Bakhitzhan Baiteliov",
   "Security":"Moulaye Sfitt", "SENISA":"Mahfoudh Telmoud", "Tech-Services":"Kirk Klassen",
-  "Support Services":"Moctar Salem Lab", "Training":"Bass Bass"
+  "Support Services":"Moctar Salem Lab", "Training":"Bass Bass",
+  "Tasiast Contractors":"Tasiast Contractors"
 };
 const okDept = d => Object.prototype.hasOwnProperty.call(ALLOWED_DEPTS, d);
 let manual = store.get("ccsi.manualDept") || {};      // uuid or "n:"+normName -> department
